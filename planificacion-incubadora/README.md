@@ -2,6 +2,8 @@
 
 Página: https://carlosandrescasanovachavez-hash.github.io/your-ruta/planificacion-incubadora/
 
-Copia publicada de [planificacion-semanal-incubadora-LS](https://github.com/carlosandrescasanovachavez-hash/planificacion-semanal-incubadora-LS).
-La página no contiene datos: el plan está en el repositorio privado `planificacion-semanal-incubadora-LS-datos`
-y solo lo ven y editan sus colaboradores, conectándose con su token de GitHub.
+El equipo solo abre el link y escribe el código del equipo. No necesita cuenta de GitHub ni token.
+Los datos viven en Supabase; la base solo responde con el código correcto (`supabase.sql`).
+
+Puesta en marcha (una vez): crear proyecto en supabase.com, ejecutar `supabase.sql` en SQL Editor,
+pegar Project URL y clave anon en `config.js`, abrir la página y usar «Primera vez: crear con este código».

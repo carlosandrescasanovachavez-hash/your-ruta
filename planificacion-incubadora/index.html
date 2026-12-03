@@ -165,19 +165,19 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
 
   <aside>
     <section class="card" id="acc" style="margin-bottom:12px">
-      <h2>Cuenta GitHub</h2>
+      <h2>Equipo</h2>
       <div id="accOut">
-        <p class="sub">Conecta tu cuenta para ver y editar el plan compartido del equipo.</p>
+        <p class="sub">Escribe el código del equipo para ver y editar el plan compartido.</p>
         <form id="tf">
-          <input class="f" id="tk" type="password" placeholder="Token de GitHub (ghp_… o github_pat_…)" autocomplete="off" aria-label="Token de GitHub" required>
-          <button class="add">Conectar</button>
+          <input class="f" id="tk" type="password" placeholder="Código del equipo" autocomplete="off" aria-label="Código del equipo" required>
+          <button class="add">Entrar</button>
         </form>
         <p class="accmsg" id="accMsg" hidden></p>
-        <p class="del"><a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Planificacion%20incubacion%20LS" target="_blank" rel="noopener">Crear mi token</a> (marca el permiso «repo»). Se guarda solo en este dispositivo.</p>
+        <p class="del"><button id="mkcode" type="button">Primera vez: crear con este código</button></p>
       </div>
       <div id="accIn" hidden>
         <p class="sub" id="accWho"></p>
-        <p class="del"><button id="logout">Desconectar este dispositivo</button></p>
+        <p class="del"><button id="logout">Salir de este dispositivo</button></p>
       </div>
     </section>
 
@@ -223,7 +223,7 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
   </section>
 </div>
 
-<div class="footer">Planificación semanal · Lago Sofía · Datos compartidos en GitHub (o locales si no has conectado tu cuenta)</div>
+<div class="footer">Planificación semanal · Lago Sofía · Datos compartidos del equipo (locales si no has entrado con el código)</div>
 </div>
 
 <!-- Área de impresión: se llena al generar el PDF -->
@@ -267,73 +267,74 @@ const vis=()=>S.tasks.filter(t=>!flt||t.a==flt);
 const key=t=>iso(wk())+":"+t.id;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-/* ================= DATOS COMPARTIDOS EN GITHUB =================
-   El plan vive en un archivo JSON del repositorio (ver config.js).
-   Cada persona se conecta con su propio token; cada cambio queda como un commit.
-   Los demás equipos ven los cambios al consultar GitHub cada pocos segundos. */
-const GH=Object.assign({repo:"",path:"datos.json",branch:"main",refresh:15},window.GH_CONFIG||{});
-const API="https://api.github.com";
-let tok=null,me=null,canWrite=false,etag=null,pending=0,chain=Promise.resolve(),timer=null;
-try{tok=localStorage.getItem("psi_tok")}catch(e){}
-const online=()=>!!(tok&&me&&GH.repo);
+/* ================= DATOS COMPARTIDOS EN SUPABASE =================
+   El plan vive en una base de datos Supabase (ver config.js y supabase.sql).
+   La base solo responde si se envía el código del equipo; la tabla no es accesible directamente.
+   Los demás equipos ven los cambios al consultar cada pocos segundos. */
+const SB=Object.assign({url:"",key:"",refresh:15},window.SB_CONFIG||{});
+let code=null,ver=null,on=false,pending=0,chain=Promise.resolve(),timer=null;
+try{code=localStorage.getItem("psi_code");localStorage.removeItem("psi_tok")}catch(e){}
+const configured=()=>!!(SB.url&&SB.key);
+const online=()=>!!(on&&code&&configured());
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const enc=t=>{const b=new TextEncoder().encode(t);let x="";for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(x)};
-const dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
 const norm=d=>({v:1,tasks:Array.isArray(d&&d.tasks)?d.tasks:[],done:(d&&d.done&&typeof d.done=="object")?d.done:{}});
-const hdr=(x={})=>Object.assign({Accept:"application/vnd.github+json",Authorization:"Bearer "+tok},x);
-const ghFile=(q,o={})=>fetch(API+"/repos/"+GH.repo+"/contents/"+GH.path.split("/").map(encodeURIComponent).join("/")+q,Object.assign({cache:"no-store"},o,{headers:hdr(o.headers)}));
+
+async function rpc(fn,args){
+  const h={"Content-Type":"application/json",apikey:SB.key};
+  if(/^eyJ/.test(SB.key))h.Authorization="Bearer "+SB.key;
+  const r=await fetch(SB.url.replace(/\/+$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",cache:"no-store",headers:h,body:JSON.stringify(args)});
+  if(!r.ok){
+    let m="";try{m=(await r.json()).message||""}catch(e){}
+    if(/CODIGO_INVALIDO/.test(m))throw "Código de equipo incorrecto";
+    if(/DEMASIADOS_INTENTOS/.test(m))throw "Demasiados intentos. Espera unos minutos.";
+    if(/CODIGO_YA_EXISTE/.test(m))throw "Ya hay un código creado. Escríbelo y pulsa Entrar.";
+    throw "Error de Supabase ("+r.status+")";
+  }
+  const j=await r.json();
+  if(j&&j.error==="CODIGO_INVALIDO")throw "Código de equipo incorrecto";
+  return j;
+}
+async function getRemote(c){
+  const j=await rpc("get_plan",{p_code:c||code});
+  if(j.no_code)return{noCode:true};
+  return{data:j.empty?null:norm(j.data),version:j.version};
+}
 
 function setSync(txt,ok){const el=$("sync");if(el){el.textContent=txt;el.className="sync "+(ok?"ok":"bad")}}
 function apply(d){S.tasks=d.tasks;S.done=d.done;save();render()}
 
-async function getRemote(useEtag){
-  const r=await ghFile("?ref="+encodeURIComponent(GH.branch),{headers:useEtag&&etag?{"If-None-Match":etag}:{}});
-  if(r.status==304)return{same:true};
-  if(r.status==404)return{missing:true};
-  if(r.status==401)return{err:"Token inválido o vencido"};
-  if(r.status==403||r.status==429)return{err:"GitHub rechazó la consulta (permiso o límite)"};
-  if(!r.ok)return{err:"Error de GitHub "+r.status};
-  const j=await r.json();etag=r.headers.get("ETag");
-  return{data:norm(JSON.parse(dec(j.content))),sha:j.sha};
-}
-
 async function poll(){
   if(!online()||pending)return;
   try{
-    const r=await getRemote(true);
+    const r=await getRemote();
     if(pending)return;
-    if(r.err){setSync(r.err,false);return}
-    if(r.missing){if(canWrite)commit(()=>{},"Crea datos iniciales");return}
-    if(r.data)apply(r.data);
-    setSync(canWrite?"Sincronizado":"Solo lectura",canWrite);
-  }catch(e){console.error(e);setSync("Sin conexión con GitHub",false)}
+    if(r.noCode){setSync("Sin código en el servidor",false);return}
+    if(r.version===ver){setSync("Sincronizado",true);return}
+    ver=r.version;
+    if(!r.data){commit(()=>{});return}
+    apply(r.data);setSync("Sincronizado",true);
+  }catch(e){console.error(e);setSync(typeof e=="string"?e:"Sin conexión con el servidor",false)}
 }
 
-/* Aplica el cambio al instante y lo guarda en GitHub sobre la versión más reciente.
+/* Aplica el cambio al instante y lo guarda sobre la versión más reciente.
    Si otra persona guardó al mismo tiempo, vuelve a leer y reintenta (no se pierden cambios). */
-function commit(op,msg){
+function commit(op){
   op(S);save();render();
   if(!online())return;
-  if(!canWrite){setSync("Solo lectura: no se guardó",false);etag=null;setTimeout(poll,1500);return}
   pending++;setSync("Guardando…",true);
-  chain=chain.then(()=>push(op,msg)).then(()=>{if(pending==1)setSync("Sincronizado",true)})
-    .catch(e=>{console.error(e);setSync(typeof e=="string"?e:"Error al guardar en GitHub",false);etag=null})
+  chain=chain.then(()=>push(op)).then(()=>{if(pending==1)setSync("Sincronizado",true)})
+    .catch(e=>{console.error(e);setSync(typeof e=="string"?e:"Error al guardar",false);ver=null})
     .finally(()=>{pending--;if(!pending)setTimeout(poll,1500)});
 }
-async function push(op,msg){
+async function push(op){
   for(let i=0;i<6;i++){
-    const r=await getRemote(false);
-    if(r.err)throw r.err;
-    const d=r.missing?norm(JSON.parse(JSON.stringify(S))):r.data;
+    const r=await getRemote();
+    if(r.noCode)throw "Sin código en el servidor";
+    const d=r.data||norm(JSON.parse(JSON.stringify(S)));
     op(d);
-    const body={message:msg+(me?" · @"+me:""),content:enc(JSON.stringify(d,null,1)),branch:GH.branch};
-    if(r.sha)body.sha=r.sha;
-    const res=await ghFile("",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    if(res.ok){etag=null;if(pending==1)apply(d);return}
-    if(res.status==409||res.status==422){await sleep(300+Math.random()*700*(i+1));continue}
-    if(res.status==401)throw "Token inválido o vencido";
-    if(res.status==403||res.status==404)throw "Sin permiso de escritura en GitHub";
-    throw "Error de GitHub "+res.status;
+    const res=await rpc("save_plan",{p_code:code,p_data:d,p_version:r.version});
+    if(res.ok){ver=res.version;if(pending==1)apply(d);return}
+    await sleep(300+Math.random()*700*(i+1));
   }
   throw "Conflicto al guardar, intenta de nuevo";
 }
@@ -341,25 +342,24 @@ async function push(op,msg){
 function showAcc(msg){
   const c=online();
   $("accOut").hidden=c;$("accIn").hidden=!c;
-  if(c)$("accWho").textContent="Conectado como @"+me+(canWrite?" · puede editar":" · solo lectura");
+  if(c)$("accWho").textContent="Conectado con el código del equipo";
   $("accMsg").hidden=!msg;$("accMsg").textContent=msg||"";
 }
-async function connect(t){
-  if(!GH.repo){showAcc("Falta indicar el repositorio en config.js");return}
-  tok=t;setSync("Conectando…",true);
+async function connect(c,create){
+  if(!configured()){showAcc("Falta configurar Supabase en config.js");return}
+  setSync("Conectando…",true);
   try{
-    const [u,r]=await Promise.all([fetch(API+"/user",{headers:hdr()}),fetch(API+"/repos/"+GH.repo,{headers:hdr(),cache:"no-store"})]);
-    if(u.status==401)throw "El token no es válido o ya venció.";
-    if(!u.ok)throw "No se pudo validar el token ("+u.status+").";
-    if(!r.ok)throw "Tu cuenta no tiene acceso al repositorio "+GH.repo+". Pide al administrador que te invite como colaborador y acepta la invitación.";
-    const uj=await u.json(),rj=await r.json();
-    me=uj.login;canWrite=!!(rj.permissions&&rj.permissions.push);
-    try{localStorage.setItem("psi_tok",t)}catch(e){}
-    showAcc();etag=null;await poll();
-    clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)poll()},Math.max(5,+GH.refresh||15)*1000);
+    if(create){await rpc("set_code",{p_new:c})}
+    const r=await getRemote(c);
+    if(r.noCode)throw "Este plan aún no tiene código. Escríbelo y pulsa «Primera vez: crear con este código».";
+    code=c;on=true;ver=null;
+    try{localStorage.setItem("psi_code",c)}catch(e){}
+    showAcc();await poll();
+    clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)poll()},Math.max(5,+SB.refresh||15)*1000);
   }catch(e){
-    console.error(e);tok=null;me=null;
-    showAcc(typeof e=="string"?e:"No se pudo conectar con GitHub. Revisa tu conexión.");
+    console.error(e);code=null;on=false;
+    try{localStorage.removeItem("psi_code")}catch(x){}
+    showAcc(typeof e=="string"?e:"No se pudo conectar. Revisa tu conexión.");
     setSync("Modo local",false);
   }
 }
@@ -592,12 +592,14 @@ $("rst").onclick=()=>{
 
 render();
 
-/* Conexión con GitHub y actualización automática */
+/* Conexión con el servidor y actualización automática */
 $("tf").onsubmit=e=>{e.preventDefault();const t=$("tk").value.trim();if(t){$("tk").value="";connect(t)}};
-$("logout").onclick=()=>{try{localStorage.removeItem("psi_tok")}catch(e){};tok=null;me=null;clearInterval(timer);showAcc();setSync("Modo local",false)};
+$("mkcode").onclick=()=>{const t=$("tk").value.trim();if(!t){showAcc("Escribe primero el código que quieres crear.");return}$("tk").value="";connect(t,true)};
+$("logout").onclick=()=>{try{localStorage.removeItem("psi_code")}catch(e){};code=null;on=false;clearInterval(timer);showAcc();setSync("Modo local",false)};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 setSync("Modo local",false);
-if(tok)connect(tok);
+if(!configured())showAcc("Falta configurar Supabase en config.js");
+else if(code)connect(code);
 </script>
 </body>
 </html>
