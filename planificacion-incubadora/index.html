@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito Sans","S
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;padding:12px}
+.wrap{max-width:1500px;margin:0 auto;padding:12px}
 
 /* Encabezado */
 .hero{background:linear-gradient(135deg,#0b4d72 0%,#063b5b 100%);color:#fff;border-radius:16px;padding:18px 22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
@@ -37,8 +37,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .t4{background:#7a4be0}.t5{background:#1fa75a}.t6{background:#e07a12}.t7{background:#5b6f84}
 
 /* Layout principal */
-.main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}
-@media(max-width:900px){.main{grid-template-columns:1fr}}
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+/* Calendario a todo el ancho; los recuadros laterales van debajo, lado a lado */
+aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}
+aside .card{margin:0!important}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card h2{margin:0;font-size:18px;font-weight:800}
 .sub{color:var(--mut);font-size:13px;margin:3px 0 10px}
@@ -51,9 +53,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 /* Grilla semanal */
 .sc{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
-.grid{display:grid;grid-template-columns:48px repeat(7,1fr);min-width:840px;position:relative}
+.grid{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));position:relative}
 .dh{text-align:center;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line);font-weight:700;background:#f8fafc}
 .dh small{display:block;color:var(--mut);font-weight:500}
+.dh .ds{display:none}
 .dh.today{color:var(--accent);background:#eaf7f6}
 .hrs div{height:56px;font-size:12px;color:var(--mut);padding:2px 5px;border-bottom:1px solid transparent}
 .col{position:relative;border-left:1px solid var(--line);height:calc(var(--rows,10)*56px);background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 56px)}
@@ -129,6 +132,19 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
 
 /* Diagrama de tareas */
 .donut-wrap{display:flex}
+/* Celular: la semana completa entra en pantalla, con letra más chica */
+@media(max-width:700px){
+  .card{padding:12px}
+  .grid{grid-template-columns:34px repeat(7,minmax(0,1fr))}
+  .hrs div{font-size:10px;padding:2px 2px}
+  .dh{font-size:11px}
+  .dh .dl{display:none}
+  .dh .ds{display:inline}
+  .ev,.ev.nar{font-size:9.5px;line-height:1.15;padding:3px 3px 18px;border-radius:5px;word-break:break-word;hyphens:none}
+  .ev b{display:none}
+  .ev-status{display:none}
+  .ev-check{width:16px;height:16px;font-size:10px;right:2px;top:auto;bottom:2px}
+}
 </style>
 </head>
 <body>
@@ -407,7 +423,7 @@ function render(){
   let h='<div></div>';
   for(let i=0;i<7;i++){
     const d=addD(w,i);
-    h+=`<div class="dh ${iso(d)==hoy?"today":""}">${DL[i]}<small>${d.getDate()} ${MS[d.getMonth()]}</small></div>`;
+    h+=`<div class="dh ${iso(d)==hoy?"today":""}"><span class="dl">${DL[i]}</span><span class="ds">${DN[i]}</span><small>${d.getDate()} ${MS[d.getMonth()]}</small></div>`;
   }
   h+='<div class="hrs">';
   for(let x=S.hi;x<S.hf;x++)h+=`<div>${pad2(x)}:00</div>`;
