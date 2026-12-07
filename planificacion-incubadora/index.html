@@ -168,7 +168,7 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
     <div class="nav">
       <label>Inicio <input type="time" id="hIni" step="1800"></label>
       <label>Término <input type="time" id="hFin" step="1800"></label>
-      <button id="btnPdf" title="Se abrirá la impresión. Elige 'Guardar como PDF'.">Descargar PDF</button>
+      <button id="btnPdf" title="Descarga la semana visible como archivo PDF">Descargar PDF</button>
     </div>
     <div class="nav">
       <button id="prev" aria-label="Semana anterior">‹</button>
@@ -533,9 +533,73 @@ function buildPrint(){
   $("printArea").innerHTML=h;
 }
 
-$("btnPdf").onclick=()=>{
-  buildPrint();
-  window.print();
+/* ---- PDF: dibuja la semana (todos los días y actividades, rango de horas elegido) y descarga el archivo ---- */
+const JSPDF_URL="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js";
+function loadScript(src){return new Promise((ok,ko)=>{const x=document.createElement("script");x.src=src;x.onload=ok;x.onerror=ko;document.head.appendChild(x)})}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function makePdf(){
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+  const W=297,H=210,M=10,HC=13,HEAD=10,LEG=8;
+  const w=wk(),hoyIso=iso(new Date()),rows=S.hf-S.hi;
+  const top=30,bodyH=H-M-LEG-(top+HEAD),rowH=bodyH/rows,dayW=(W-2*M-HC)/7,x0=M+HC,y0=top+HEAD;
+  const dom=addD(w,6),despachadas=S.tasks.filter(t=>S.done[key(t)]).length;
+  // Título
+  pdf.setFont("helvetica","bold");pdf.setFontSize(16);pdf.setTextColor(6,59,91);
+  pdf.text("Planificación semanal incubación · Lago Sofía",M,M+6);
+  pdf.setFont("helvetica","normal");pdf.setFontSize(9.5);pdf.setTextColor(60,60,60);
+  pdf.text(`Lunes ${w.getDate()} ${MS[w.getMonth()]} – Domingo ${dom.getDate()} ${MS[dom.getMonth()]} ${dom.getFullYear()}   ·   Horario ${pad2(S.hi)}:00 – ${pad2(S.hf)}:00   ·   ${S.tasks.length} actividades   ·   ${despachadas} despachadas`,M,M+13);
+  // Encabezado de días
+  pdf.setDrawColor(207,216,224);pdf.setLineWidth(0.2);
+  for(let i=0;i<7;i++){
+    const d=addD(w,i),x=x0+i*dayW,today=iso(d)==hoyIso;
+    pdf.setFillColor(...(today?[234,247,246]:[242,245,248]));pdf.rect(x,top,dayW,HEAD,"FD");
+    pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.setTextColor(...(today?[15,127,122]:[15,39,64]));
+    pdf.text(DL[i],x+dayW/2,top+4.3,{align:"center"});
+    pdf.setFont("helvetica","normal");pdf.setFontSize(7.5);pdf.setTextColor(90,90,90);
+    pdf.text(`${d.getDate()} ${MS[d.getMonth()]}`,x+dayW/2,top+8.2,{align:"center"});
+  }
+  // Líneas de horas
+  pdf.setFontSize(7.5);pdf.setTextColor(90,90,90);
+  for(let r=0;r<=rows;r++){
+    const y=y0+r*rowH;pdf.line(M,y,W-M,y);
+    if(r<rows)pdf.text(`${pad2(S.hi+r)}:00`,M+0.5,y+3);
+  }
+  for(let i=0;i<=7;i++)pdf.line(x0+i*dayW,top,x0+i*dayW,y0+bodyH);
+  pdf.line(M,top,M,y0+bodyH);
+  // Actividades
+  for(let i=0;i<7;i++){
+    layout(S.tasks.filter(t=>t.day==i)).forEach(({t,lane,n})=>{
+      const sm=Math.max(mins(t.s),S.hi*60),em=Math.min(mins(t.e),S.hf*60);if(em<=sm)return;
+      const bw=dayW/n,x=x0+i*dayW+lane*bw+0.6,y=y0+(sm-S.hi*60)/60*rowH+0.5;
+      const bwid=bw-1.2,bh=Math.max(4,(em-sm)/60*rowH-1),dn=!!S.done[key(t)];
+      pdf.setFillColor(...rgb(LIGHT[t.a]||"#eeeeee"));pdf.setDrawColor(...rgb(COL[t.a]||"#8a99a8"));pdf.setLineWidth(0.3);
+      pdf.roundedRect(x,y,bwid,bh,1,1,"FD");
+      const fs=n>1?6.3:7.2,lh=fs*0.42;let ty=y+fs*0.42+0.6;
+      pdf.setTextColor(15,39,64);
+      pdf.setFont("helvetica","bold");pdf.setFontSize(fs-0.6);
+      if(ty<y+bh-0.5){pdf.text(`${t.s} – ${t.e}`,x+1,ty);ty+=lh}
+      pdf.setFont("helvetica","normal");pdf.setFontSize(fs);
+      for(const ln of pdf.splitTextToSize(t.t,bwid-2)){if(ty>y+bh-0.6)break;pdf.text(ln,x+1,ty);ty+=lh}
+      if(dn){
+        pdf.setFont("helvetica","bold");pdf.setFontSize(fs-0.8);pdf.setTextColor(20,107,58);
+        if(ty<=y+bh-0.6)pdf.text("Despachada",x+1,ty);
+        const cx=x+bwid-2.3,cy=y+2.3;pdf.setFillColor(31,167,90);pdf.circle(cx,cy,1.6,"F");
+        pdf.setDrawColor(255,255,255);pdf.setLineWidth(0.4);pdf.line(cx-0.8,cy,cx-0.2,cy+0.6);pdf.line(cx-0.2,cy+0.6,cx+0.9,cy-0.6);
+      }
+    });
+  }
+  // Leyenda de áreas
+  let lx=M;const ly=H-M-1.5;pdf.setFont("helvetica","normal");pdf.setFontSize(7.5);pdf.setTextColor(60,60,60);
+  Object.keys(A).forEach(k=>{pdf.setFillColor(...rgb(COL[k]));pdf.rect(lx,ly-2.6,3,3,"F");pdf.text(A[k][0],lx+4,ly);lx+=pdf.getTextWidth(A[k][0])+10});
+  pdf.text("Generado el "+new Date().toLocaleString("es-CL"),W-M,ly,{align:"right"});
+  pdf.save(`Planificacion_incubacion_semana_${iso(w)}.pdf`);
+}
+$("btnPdf").onclick=async()=>{
+  const b=$("btnPdf"),txt=b.textContent;b.disabled=true;b.textContent="Generando PDF…";
+  try{if(!window.jspdf)await loadScript(JSPDF_URL);makePdf()}
+  catch(e){console.error(e);buildPrint();alert("No se pudo crear el PDF directamente. Se abrirá la impresión: elige «Guardar como PDF».");window.print()}
+  finally{b.disabled=false;b.textContent=txt}
 };
 
 $("tiles").innerHTML=[`<button class="tile t0" data-f="0" aria-pressed="true"><span>🗓️</span>Todas</button>`]
