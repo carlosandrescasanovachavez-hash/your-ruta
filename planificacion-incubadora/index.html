@@ -54,6 +54,23 @@ aside .card{margin:0!important}
 .nav label{font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
 .nav select.hsel{width:auto;padding:6px 28px 6px 10px}
 select.hsel{font-variant-numeric:tabular-nums;cursor:pointer}
+/* selector de hora bonito */
+.tp{position:relative;display:block}
+.nav .tp{display:inline-block}
+.tp select.hsel{position:absolute;inset:0;opacity:0;pointer-events:none}
+.tp-btn{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;text-align:left}
+.nav .tp-btn{padding:6px 10px;min-width:96px}
+.tp-btn svg{flex:none;color:var(--mut)}
+.tp-btn .tp-ar{margin-left:auto;color:var(--mut);font-size:10px;transition:transform .15s}
+.tp.open .tp-btn{border-color:#0b3c5d;box-shadow:0 0 0 3px #0b3c5d22}
+.tp.open .tp-ar{transform:rotate(180deg)}
+.tp-pop{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:50;width:232px;max-height:248px;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0f274026;padding:8px;grid-template-columns:repeat(4,1fr);gap:4px}
+.tp.open .tp-pop{display:grid}
+.tp.right .tp-pop{left:auto;right:0}
+.tp-pop button{border:0;background:#f3f6f9;border-radius:7px;padding:7px 0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink)}
+.tp-pop button.half{color:var(--mut);font-weight:500}
+.tp-pop button:hover{background:#dbe8f3;color:var(--ink)}
+.tp-pop button.on{background:#0b3c5d;color:#fff}
 
 /* Grilla semanal */
 .sc{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
@@ -456,6 +473,7 @@ function render(){
 
   $("hIni").value=pad2(S.hi)+":00";
   $("hFin").value=pad2(S.hf)+":00";
+  syncT();
 
   const all=S.tasks;
   const dn=all.filter(t=>S.done[key(t)]).length;
@@ -506,10 +524,42 @@ function fillT(id,from,to,step,def){
 function setT(id,v){
   const el=$(id);
   if(![...el.options].some(o=>o.value==v)){const o=new Option(v,v);el.add(o);[...el.options].sort((a,b)=>a.value<b.value?-1:1).forEach(x=>el.add(x))}
-  el.value=v;
+  el.value=v;if(el._sync)el._sync();
 }
 fillT("hIni",0,23*60,60);fillT("hFin",60,23*60,60);
 fillT("fs",0,23*60+30,30,"08:00");fillT("fe",30,23*60+30,30,"09:00");
+const CLK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function prettyT(id){
+  const sel=$(id),w=document.createElement("span");w.className="tp";
+  sel.parentNode.insertBefore(w,sel);w.appendChild(sel);sel.tabIndex=-1;
+  const b=document.createElement("button");b.type="button";b.className="tp-btn";b.setAttribute("aria-haspopup","listbox");
+  b.setAttribute("aria-label",(sel.getAttribute("aria-label")||sel.parentNode.parentNode.textContent.trim())+" (hora)");
+  const pop=document.createElement("div");pop.className="tp-pop";pop.setAttribute("role","listbox");
+  w.append(b,pop);
+  const sync=()=>{b.innerHTML=CLK+"<span>"+sel.value+"</span><span class=tp-ar>▼</span>"};
+  sel._sync=sync;sync();
+  const close=()=>w.classList.remove("open");
+  b.onclick=e=>{
+    e.stopPropagation();
+    if(w.classList.contains("open"))return close();
+    document.querySelectorAll(".tp.open").forEach(x=>x.classList.remove("open"));
+    pop.innerHTML=[...sel.options].map(o=>`<button type="button" role="option" data-v="${o.value}" class="${o.value.endsWith(":00")?"":"half"} ${o.value==sel.value?"on":""}">${o.value}</button>`).join("");
+    w.classList.remove("right");w.classList.add("open");
+    if(pop.getBoundingClientRect().right>innerWidth-8)w.classList.add("right");
+    const on=pop.querySelector(".on");if(on)pop.scrollTop=on.offsetTop-pop.clientHeight/2+on.offsetHeight/2;
+  };
+  pop.onclick=e=>{
+    e.stopPropagation();
+    const v=e.target.dataset&&e.target.dataset.v;if(!v)return;
+    sel.value=v;sync();close();sel.dispatchEvent(new Event("change",{bubbles:true}));b.focus();
+  };
+  sel.addEventListener("change",sync);
+}
+function syncT(){["hIni","hFin","fs","fe"].forEach(i=>$(i)._sync&&$(i)._sync())}
+["hIni","hFin","fs","fe"].forEach(prettyT);
+document.addEventListener("click",()=>document.querySelectorAll(".tp.open").forEach(x=>x.classList.remove("open")));
+document.addEventListener("keydown",e=>{if(e.key=="Escape")document.querySelectorAll(".tp.open").forEach(x=>x.classList.remove("open"))});
+$("f").addEventListener("reset",()=>setTimeout(syncT));
 $("hIni").onchange=e=>{
   const v=parseInt(e.target.value,10);
   if(isNaN(v))return;
