@@ -4,172 +4,114 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Planificación semanal incubación · Lago Sofía</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#f3f6f9;--card:#ffffff;--ink:#0f2740;--ink2:#334a61;--mut:#6b7d90;--line:#e3e9ef;--line2:#eef2f6;
-  --navy:#063b5b;--navy2:#0b4d72;--accent:#0f7f7a;--ok:#1f9d55;--danger:#c0392b;
-  --shadow:0 1px 2px rgba(15,39,64,.05),0 4px 16px rgba(15,39,64,.05);
-  --row:56px;
+  --bg:#eef3f7;--card:#ffffff;--ink:#0f2740;--mut:#5b6f84;--line:#dfe7ee;
+  --navy:#063b5b;--navy2:#0a567e;--accent:#0f7f7a;
+  --c1b:#d6e8ff;--c2b:#fbd9e6;--c3b:#cdf0ef;--c4b:#e5dcff;--c5b:#d4f2e0;--c6b:#ffe5c9;--c7b:#dfe5ec;
 }
 *{box-sizing:border-box}
-[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif;font-size:14px}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,.ev:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1500px;margin:0 auto;padding:12px}
 
-/* ===== Estructura ===== */
-.wrap{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
-.side{background:var(--card);border-right:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow-y:auto}
-.main{padding:20px 24px 28px;display:flex;flex-direction:column;gap:16px;min-width:0}
-.side>*{min-width:0}
+/* Encabezado */
+.hero{background:linear-gradient(135deg,#0b4d72 0%,#063b5b 100%);color:#fff;border-radius:16px;padding:18px 22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.logo{background:#fff;border-radius:12px;padding:6px 10px;display:flex;align-items:center}
+.logo img{height:64px;display:block}
+.logo-txt{font-weight:800;color:var(--navy);font-size:18px;padding:0 6px}
+.ttl{flex:1;min-width:230px}
+.ttl h1{margin:0;font-size:clamp(22px,4vw,32px);line-height:1.15;font-weight:800}
+.ttl p{margin:4px 0 0;font-size:14px;opacity:.85}
+.date{background:#ffffff1a;border-radius:10px;padding:8px 14px;font-weight:600;text-transform:capitalize}
 
-/* Marca */
-.brand{display:flex;align-items:center;gap:10px}
-.brand .mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--navy2),var(--navy));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:.02em;overflow:hidden;flex:none}
-.brand .mark img{width:100%;height:100%;object-fit:contain;background:#fff}
-.brand b{display:block;font-size:15px;font-weight:800}
-.brand span{display:block;font-size:12px;color:var(--mut)}
+/* Filtros por área */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+.tile{border:0;border-radius:12px;padding:12px 6px;color:#fff;font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tile span{font-size:20px}
+.tile[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.t0{background:#5b6f84}.t1{background:#1d6fe0}.t2{background:#d6336c}.t3{background:#0f8f8c}
+.t4{background:#7a4be0}.t5{background:#1fa75a}.t6{background:#e07a12}.t7{background:#5b6f84}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;color:var(--ink2);white-space:nowrap}
-.btn:hover{background:#f6f9fb;border-color:#d5dde5}
-.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
-.btn.primary:hover{background:var(--navy2)}
-.btn.block{width:100%;padding:11px 12px;font-size:14px}
-.btn.icon{padding:8px}
-.btn:disabled{opacity:.6;cursor:wait}
+/* Layout principal */
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+/* Calendario a todo el ancho; los recuadros laterales van debajo, lado a lado */
+aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}
+aside .card{margin:0!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0;font-size:18px;font-weight:800}
+.sub{color:var(--mut);font-size:13px;margin:3px 0 10px}
+.nav{display:flex;gap:6px;align-items:center;margin:6px 0 10px;flex-wrap:wrap}
+.nav button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;font-weight:600}
+.nav button:hover{background:#f4f8fb}
+.nav .rng{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-weight:700;background:#f8fafc}
+.nav label{font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
+.nav input[type=time]{width:auto;padding:6px}
 
-.sec h3{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
-
-/* Avance */
-.prog{background:#f6f9fb;border:1px solid var(--line2);border-radius:12px;padding:12px}
-.prog .row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--ink2)}
-.prog .row b{font-size:20px;color:var(--ink);font-weight:800}
-.bar{height:8px;border-radius:99px;background:#e4eaf0;overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#26b36a,var(--ok));border-radius:99px;transition:width .3s}
-
-/* Áreas (filtro) */
-.areas{display:flex;flex-direction:column;gap:2px}
-.area{display:flex;align-items:center;gap:10px;border:0;background:none;border-radius:9px;padding:8px 10px;font-weight:500;font-size:13.5px;color:var(--ink2);text-align:left}
-.area:hover{background:#f3f6f9}
-.area[aria-pressed=true]{background:#e9f1f7;color:var(--navy);font-weight:700}
-.area .dot{width:10px;height:10px;border-radius:3px;flex:none}
-.area em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--mut);background:#eef2f6;border-radius:99px;padding:1px 8px}
-
-/* Equipo */
-.team{border:1px solid var(--line2);border-radius:12px;padding:12px;background:#fbfcfd}
-.team p{margin:0 0 10px;font-size:12.5px;color:var(--ink2);line-height:1.45}
-.team .note{margin:10px 0 0;font-size:11.5px;color:var(--mut)}
-.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:12px}
-.links{display:flex;flex-wrap:wrap;gap:6px}
-.links a{font-size:12px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:5px 9px}
-.links a:hover{background:#f6f9fb}
-.linkbtn{border:0;background:none;padding:0;color:var(--danger);font-size:12px;text-decoration:underline;text-align:left}
-
-/* Encabezado principal */
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
-.top .date{color:var(--mut);font-size:13.5px;text-transform:capitalize;margin-top:2px}
-.top .right{margin-left:auto;display:flex;align-items:center;gap:10px}
-.sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;background:#eef1f4;color:var(--mut)}
-.sync::before{content:"";width:7px;height:7px;border-radius:50%;background:#9aa8b6}
-.sync.ok{background:#e3f5ea;color:#16683a}
-.sync.ok::before{background:var(--ok);box-shadow:0 0 0 3px #1f9d5533}
-
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
-.card h2{margin:0;font-size:15px;font-weight:700}
-.sub{color:var(--mut);font-size:12.5px;margin:3px 0 12px}
-
-/* Barra de herramientas */
-.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px}
-.weeknav{display:flex;align-items:center;gap:6px}
-.rng{font-weight:700;font-size:15px;padding:0 6px;min-width:250px;text-align:center}
-.tools .grow{flex:1}
-.hours{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);font-weight:600}
-.hours label{display:flex;align-items:center;gap:6px}
-.hours input{width:auto;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
-.hint{color:var(--mut);font-size:12px;padding:0 14px 10px;margin:-4px 0 0}
-
-/* ===== Calendario ===== */
-.cal{padding:0 0 4px;overflow:hidden}
-.sc{overflow-x:auto}
-.grid{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));position:relative}
-.dh{text-align:center;padding:10px 0 9px;border-bottom:1px solid var(--line);border-left:1px solid var(--line2);font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;background:#fbfcfd}
-.dh small{display:block;font-size:18px;font-weight:800;color:var(--ink);text-transform:none;letter-spacing:0;margin-top:2px}
+/* Grilla semanal */
+.sc{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));position:relative}
+.dh{text-align:center;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line);font-weight:700;background:#f8fafc}
+.dh small{display:block;color:var(--mut);font-weight:500}
 .dh .ds{display:none}
-.dh.today{color:var(--accent)}
-.dh.today small{color:#fff;background:var(--accent);width:32px;height:32px;line-height:32px;border-radius:50%;margin:2px auto 0;font-size:15px}
-.hrs div{height:var(--row);font-size:11.5px;color:var(--mut);padding:0 8px;text-align:right;transform:translateY(-7px)}
-.hrs div:first-child{transform:none;padding-top:3px}
-.col{position:relative;border-left:1px solid var(--line2);height:calc(var(--rows,10)*var(--row));background:repeating-linear-gradient(var(--line2) 0 1px,transparent 1px var(--row))}
-.col.today{background-color:#f7fbfb}
-.now{position:absolute;left:0;right:0;height:2px;background:#e5484d;z-index:3;pointer-events:none}
-.now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#e5484d}
+.dh.today{color:var(--accent);background:#eaf7f6}
+.hrs div{height:56px;font-size:12px;color:var(--mut);padding:2px 5px;border-bottom:1px solid transparent}
+.col{position:relative;border-left:1px solid var(--line);height:calc(var(--rows,10)*56px);background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 56px)}
+.ev{position:absolute;border-radius:8px;padding:4px 6px;font-size:12px;overflow:hidden;border:1px solid #ffffffaa;text-align:left;color:var(--ink);line-height:1.25}
+.ev.nar{font-size:10.5px;padding:3px 4px;word-break:break-word}
+.ev b{display:block;font-size:11px;font-weight:600;opacity:.85}
+.ev.done{opacity:.5;text-decoration:line-through}
+.ev-check{position:absolute;right:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#ffffffcc;border:1px solid #cfd8e0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;z-index:2}
+.ev.done .ev-check{background:#1fa75a;color:#fff;border-color:#1fa75a}
+.ev-status{display:block;margin-top:3px;font-size:9px;font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.03em}
+.a1{background:var(--c1b)}.a2{background:var(--c2b)}.a3{background:var(--c3b)}.a4{background:var(--c4b)}
+.a5{background:var(--c5b)}.a6{background:var(--c6b)}.a7{background:var(--c7b)}
 
-.ev{position:absolute;border-radius:9px;padding:6px 26px 6px 9px;font-size:12.5px;overflow:hidden;text-align:left;color:var(--ink);line-height:1.3;background:var(--cb);border-left:3px solid var(--c);cursor:pointer;transition:box-shadow .15s,transform .15s}
-.ev:hover{box-shadow:0 4px 14px rgba(15,39,64,.12);transform:translateY(-1px);z-index:2}
-.ev b{display:block;font-size:11px;font-weight:600;color:var(--c);margin-bottom:1px}
-.ev .nm{font-weight:600}
-.ev.nar{font-size:11px;padding:4px 20px 4px 6px;word-break:break-word}
-.ev-check{position:absolute;right:6px;top:6px;width:18px;height:18px;border-radius:50%;background:#fff;border:1.5px solid #c5d0db;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:transparent;z-index:2}
-.ev-check:hover{border-color:var(--ok);color:var(--ok)}
-.ev-status{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--mut)}
-.ev.done{background:#f1f4f7;border-left-color:var(--ok)}
-.ev.done .nm{text-decoration:line-through;color:var(--mut)}
-.ev.done b{color:var(--mut)}
-.ev.done .ev-check{background:var(--ok);border-color:var(--ok);color:#fff}
-.ev.done .ev-status{color:var(--ok)}
-.a1{--c:#1d6fe0;--cb:#eaf2fe}.a2{--c:#d6336c;--cb:#fdebf1}.a3{--c:#0e9595;--cb:#e2f5f5}.a4{--c:#7a4be0;--cb:#f0eafd}
-.a5{--c:#1f9d55;--cb:#e5f5eb}.a6{--c:#d9700b;--cb:#fdefe0}.a7{--c:#5b6f84;--cb:#eef1f5}
-
-/* ===== Paneles inferiores ===== */
-.bot{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px}
-.bot .card{padding:16px 18px}
-.up{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.up li{display:flex;gap:12px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line2)}
-.up li:last-child{border-bottom:0}
-.up input{width:18px;height:18px;accent-color:var(--ok);flex:none}
+/* Listas y formulario */
+.up{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.up li{display:flex;gap:10px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:10px}
+.up input{width:20px;height:20px;accent-color:var(--accent)}
 .up .t{flex:1;font-weight:600;font-size:13px}
-.up .t small{display:block;color:var(--mut);font-weight:500;margin-top:2px;font-size:12px}
-.tag{font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px;background:var(--cb);color:var(--c)}
-.dn{display:flex;gap:16px;align-items:center}
-.dn svg{width:116px;height:116px;flex:none}
-.lg{list-style:none;margin:0;padding:0;font-size:12.5px;flex:1}
-.lg li{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--ink2)}
-.lg i{width:10px;height:10px;border-radius:3px;flex:none}
-.lg em{margin-left:auto;font-style:normal;font-weight:700;color:var(--ink)}
-
-/* ===== Ventana de actividad ===== */
-dialog{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 24px));box-shadow:0 24px 64px rgba(15,39,64,.28);color:var(--ink)}
-dialog::backdrop{background:rgba(15,39,64,.35);backdrop-filter:blur(2px)}
-.dlg{padding:20px}
-.dlg-h{display:flex;align-items:flex-start;gap:10px}
-.dlg-h h2{margin:0;font-size:18px;font-weight:800}
-.dlg-h .x{margin-left:auto;border:0;background:#f1f4f7;border-radius:9px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.up .t small{display:block;color:var(--mut);font-weight:500;margin-top:2px}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 form .f{grid-column:1/-1}
-.fl{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--ink2)}
-input,select{width:100%;padding:10px 11px;border-radius:10px;border:1px solid var(--line);background:#fff}
-input:focus,select:focus{border-color:#9fb8cc;outline:none;box-shadow:0 0 0 3px #0f7f7a22}
-.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink2)}
-.chk input{width:18px;height:18px;accent-color:var(--ok)}
-.acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
-.acts .btn{flex:1;padding:11px}
-.btn.danger{color:var(--danger);border-color:#f0d0cc;background:#fff}
-.btn.danger:hover{background:#fdf2f1}
+input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.add{grid-column:1/-1;border:0;background:var(--navy);color:#fff;border-radius:8px;padding:10px;font-weight:700}
+.add.sec{background:#8a99a8}
+.add.danger{background:#b23a3a}
+.del{margin-top:10px;font-size:13px;color:var(--mut)}
+.del button{border:0;background:none;color:#b23a3a;text-decoration:underline;padding:0}
 
-.footer{color:#8a99a8;font-size:12px;text-align:center;padding:4px 0 0}
+/* Parte inferior */
+.bot{display:grid;grid-template-columns:1.2fr 1.2fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:900px){.bot{grid-template-columns:1fr}}
+.dn{display:flex;gap:14px;align-items:center}
+.dn svg{width:120px;height:120px;flex:none}
+.lg{list-style:none;margin:0;padding:0;font-size:13px;flex:1}
+.lg li{display:flex;gap:8px;align-items:center;padding:3px 0}
+.lg i{width:11px;height:11px;border-radius:3px;flex:none}
+.lg em{margin-left:auto;font-style:normal;font-weight:700}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick a{display:flex;align-items:center;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}
+.quick a:hover{background:#eef6fa}
+.footer{padding:14px 4px;color:#7b8b9a;font-size:12px;text-align:center}
 
-/* Área de impresión (respaldo si no se puede crear el PDF) */
+/* Área de impresión (solo visible al generar PDF) */
 #printArea{display:none}
+.sync{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;margin-left:8px;vertical-align:middle}
+.sync.ok{background:#d4f2e0;color:#146b3a}
+.sync.bad{background:#eef1f4;color:#5b6f84}
+.del a{color:var(--navy2);font-weight:700}
+.accmsg{color:#b23a3a;font-size:13px;margin:6px 0 0}
+
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body{background:#fff}
-  .wrap,dialog{display:none!important}
+  .wrap{display:none}
   #printArea{display:block!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -188,156 +130,109 @@ input:focus,select:focus{border-color:#9fb8cc;outline:none;box-shadow:0 0 0 3px 
 .pr-ev.done{text-decoration:line-through;opacity:.6}
 .pr-leg{margin-top:8px;font-size:10px;color:#444}
 
-/* ===== Pantallas medianas: barra lateral arriba ===== */
-@media(max-width:1100px){
-  .wrap{grid-template-columns:1fr}
-  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px 18px}
-  .side .brand{grid-column:1}
-  .side .newbtn{grid-column:2;align-self:center}
-  .side .sec-areas{grid-column:1/-1}
-  .areas{flex-direction:row;flex-wrap:wrap;gap:6px}
-  .area{border:1px solid var(--line);padding:6px 10px}
-  .side .foot{grid-column:1/-1;margin-top:0;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
-  .bot{grid-template-columns:1fr 1fr}
-  .bot .card:first-child{grid-column:1/-1}
-}
-/* ===== Celular ===== */
+/* Diagrama de tareas */
+.donut-wrap{display:flex}
+/* Celular: la semana completa entra en pantalla, con letra más chica */
 @media(max-width:700px){
-  .side{grid-template-columns:minmax(0,1fr);padding:14px 12px;gap:12px}
-  .side .newbtn{grid-column:1}
-  .areas{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
-  .area{flex:none}
-  .main{padding:12px 10px 20px;gap:12px}
-  .top h1{font-size:19px}
-  .rng{min-width:0;font-size:13px}
-  .tools{padding:10px}
-  .tools .grow{display:none}
-  .bot{grid-template-columns:1fr}
+  .card{padding:12px}
   .grid{grid-template-columns:34px repeat(7,minmax(0,1fr))}
-  .hrs div{font-size:10px;padding:0 3px}
-  .dh{font-size:10px;padding:7px 0 6px;letter-spacing:0}
-  .dh small{font-size:13px}
-  .dh.today small{width:24px;height:24px;line-height:24px;font-size:12px}
+  .hrs div{font-size:10px;padding:2px 2px}
+  .dh{font-size:11px}
   .dh .dl{display:none}
   .dh .ds{display:inline}
-  .ev,.ev.nar{font-size:9.5px;line-height:1.15;padding:3px 3px 20px;border-radius:6px;border-left-width:2px;word-break:break-word;hyphens:none}
-  .ev b,.ev-status{display:none}
+  .ev,.ev.nar{font-size:9.5px;line-height:1.15;padding:3px 3px 18px;border-radius:5px;word-break:break-word;hyphens:none}
+  .ev b{display:none}
+  .ev-status{display:none}
   .ev-check{width:16px;height:16px;font-size:10px;right:2px;top:auto;bottom:2px}
-  dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0}
 }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
-  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
-  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
-</svg>
 <div class="wrap">
 
-<aside class="side">
-  <div class="brand">
-    <div class="mark"><img alt="" src="logo-lago-sofia.png" onerror="this.replaceWith('LS')"></div>
-    <div><b>Lago Sofía</b><span>Incubación</span></div>
+<header class="hero">
+  <div class="logo"><img alt="Lago Sofía" src="logo-lago-sofia.png" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo-txt',textContent:'Lago Sofía'}))"></div>
+  <div class="ttl">
+    <h1>Planificación semanal incubación</h1>
+    <p>Organiza · Programa · Controla</p>
   </div>
-  <button class="btn primary block newbtn" id="newAct" type="button"><svg class="i"><use href="#i-plus"/></svg>Nueva actividad</button>
+  <div class="date" id="date"></div>
+</header>
 
-  <div class="sec">
-    <h3>Esta semana</h3>
-    <div class="prog"><div class="row"><span><b id="pDone">0</b> de <span id="pTot">0</span> despachadas</span><span id="pPct">0%</span></div><div class="bar"><i id="pBar" style="width:0"></i></div></div>
-  </div>
+<nav class="tiles" aria-label="Filtrar por área" id="tiles"></nav>
 
-  <div class="sec sec-areas">
-    <h3>Áreas</h3>
-    <nav class="areas" aria-label="Filtrar por área" id="tiles"></nav>
-  </div>
-
-  <div class="sec" id="team">
-    <h3>Equipo</h3>
-    <div class="team">
-      <p id="teamTxt">Conectando…</p>
-      <button type="button" class="btn block" id="share" hidden><svg class="i"><use href="#i-share"/></svg>Compartir enlace del equipo</button>
-      <p class="note" id="teamNote" hidden>Cualquiera con este enlace puede ver y editar el plan. Compártelo solo con el equipo.</p>
-    </div>
-  </div>
-
-  <div class="foot">
-    <div class="links">
-      <a href="#" onclick="return false">POE</a>
-      <a href="#" onclick="return false">Equipo</a>
-      <a href="#" onclick="return false">Dashboard</a>
-    </div>
-    <button class="linkbtn" id="rst" type="button">Eliminar todas las actividades</button>
-  </div>
-</aside>
-
-<main class="main">
-  <header class="top">
-    <div>
-      <h1>Planificación semanal</h1>
-      <div class="date" id="date"></div>
-    </div>
-    <div class="right"><span id="sync" class="sync"></span></div>
-  </header>
-
+<div class="main">
   <section class="card">
-    <div class="tools">
-      <div class="weeknav">
-        <button class="btn icon" id="prev" aria-label="Semana anterior"><svg class="i"><use href="#i-left"/></svg></button>
-        <span class="rng" id="rng"></span>
-        <button class="btn icon" id="next" aria-label="Semana siguiente"><svg class="i"><use href="#i-right"/></svg></button>
-        <button class="btn" id="hoy">Hoy</button>
-      </div>
-      <div class="grow"></div>
-      <div class="hours">
-        <label>Inicio <input type="time" id="hIni" step="1800"></label>
-        <label>Término <input type="time" id="hFin" step="1800"></label>
-      </div>
-      <button class="btn" id="btnPdf" title="Descarga la semana visible como archivo PDF"><svg class="i"><use href="#i-down"/></svg><span>Descargar PDF</span></button>
+    <h2>Plan semanal <span id="sync" class="sync"></span></h2>
+    <p class="sub">Toca una actividad para editarla · Pulsa ✓ para marcarla como despachada</p>
+    <div class="nav">
+      <label>Inicio <input type="time" id="hIni" step="1800"></label>
+      <label>Término <input type="time" id="hFin" step="1800"></label>
+      <button id="btnPdf" title="Descarga la semana visible como archivo PDF">Descargar PDF</button>
     </div>
-    <p class="hint">Toca una actividad para editarla · ✓ para marcarla como despachada · toca un espacio vacío para agregar una actividad ahí</p>
-    <div class="cal"><div class="sc"><div class="grid" id="grid"></div></div></div>
+    <div class="nav">
+      <button id="prev" aria-label="Semana anterior">‹</button>
+      <span class="rng" id="rng"></span>
+      <button id="next" aria-label="Semana siguiente">›</button>
+      <button id="hoy">Hoy</button>
+    </div>
+    <div class="sc"><div class="grid" id="grid"></div></div>
   </section>
 
-  <div class="bot">
-    <section class="card"><h2>Tareas próximas</h2><p class="sub">Pendientes de esta semana</p><ul class="up" id="up"></ul></section>
-    <section class="card"><h2>Actividades por área</h2><p class="sub">Cantidad de actividades semanales</p><div class="dn" id="d1"></div></section>
-    <section class="card"><h2>Estado de tareas</h2><p class="sub">Avance de la semana visible</p><div class="dn" id="d2"></div></section>
-  </div>
+  <aside>
+    <section class="card" id="team" style="margin-bottom:12px">
+      <h2>Equipo</h2>
+      <p class="sub" id="teamTxt">Conectando…</p>
+      <button type="button" class="add" id="share" style="width:100%" hidden>Compartir enlace del equipo</button>
+      <p class="del" id="teamNote" hidden>Cualquiera con este enlace puede ver y editar el plan. Compártelo solo con el equipo.</p>
+    </section>
 
-  <div class="footer">Planificación semanal · Lago Sofía · Datos compartidos al instante con el equipo · cada teléfono guarda una copia</div>
-</main>
+    <section class="card">
+      <h2>Tareas próximas</h2>
+      <p class="sub">Pendientes de esta semana</p>
+      <ul class="up" id="up"></ul>
+    </section>
+
+    <section class="card" style="margin-top:12px">
+      <h2 id="ftt">Nueva actividad</h2>
+      <p class="sub" id="fst">Se repite cada semana</p>
+      <form id="f">
+        <input class="f" id="ft" placeholder="Nombre de la actividad" required aria-label="Nombre">
+        <select id="fd" aria-label="Día">
+          <option value="0">Lunes</option><option value="1">Martes</option><option value="2">Miércoles</option>
+          <option value="3">Jueves</option><option value="4">Viernes</option><option value="5">Sábado</option><option value="6">Domingo</option>
+        </select>
+        <select id="fa" aria-label="Área"></select>
+        <input type="time" id="fs" value="08:00" required aria-label="Inicio">
+        <input type="time" id="fe" value="09:00" required aria-label="Término">
+        <label class="f" id="dl" style="display:none"><input type="checkbox" id="fdn" style="width:auto"> Completada esta semana</label>
+        <button class="add" id="sb">Agregar actividad</button>
+        <button type="button" class="add danger" id="xd" style="display:none">Eliminar actividad</button>
+        <button type="button" class="add sec" id="xc" style="display:none">Cancelar</button>
+      </form>
+      <p class="del"><button id="rst">Eliminar todas las actividades</button></p>
+    </section>
+  </aside>
 </div>
 
-<dialog id="dlg" aria-labelledby="ftt">
-  <div class="dlg">
-    <div class="dlg-h">
-      <div><h2 id="ftt">Nueva actividad</h2><p class="sub" id="fst">Se repite cada semana</p></div>
-      <button class="x" id="xx" type="button" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button>
+<div class="bot">
+  <section class="card"><h2>Actividades por área</h2><div class="dn" id="d1"></div></section>
+  <section class="card"><h2>Estado de tareas</h2><div class="dn" id="d2"></div></section>
+  <section class="card">
+    <h2>Enlaces rápidos</h2>
+    <p class="sub">Documentos del área</p>
+    <div class="quick">
+      <a href="#" onclick="return false">📘 POE</a>
+      <a href="#" onclick="return false">👥 Equipo</a>
+      <a href="#" onclick="return false">📊 Dashboard</a>
     </div>
-    <form id="f">
-      <label class="fl f">Nombre<input id="ft" placeholder="Ej: Retiro de ovas muertas" required></label>
-      <label class="fl">Día<select id="fd">
-        <option value="0">Lunes</option><option value="1">Martes</option><option value="2">Miércoles</option>
-        <option value="3">Jueves</option><option value="4">Viernes</option><option value="5">Sábado</option><option value="6">Domingo</option>
-      </select></label>
-      <label class="fl">Área<select id="fa"></select></label>
-      <label class="fl">Inicio<input type="time" id="fs" value="08:00" required></label>
-      <label class="fl">Término<input type="time" id="fe" value="09:00" required></label>
-      <label class="chk f" id="dl" style="display:none"><input type="checkbox" id="fdn"> Despachada esta semana</label>
-      <div class="acts">
-        <button type="button" class="btn danger" id="xd" style="display:none">Eliminar</button>
-        <button type="button" class="btn" id="xc">Cancelar</button>
-        <button class="btn primary" id="sb">Agregar actividad</button>
-      </div>
-    </form>
-  </div>
-</dialog>
+  </section>
+</div>
 
-<!-- Área de impresión: respaldo si no se puede crear el PDF -->
+<div class="footer">Planificación semanal · Lago Sofía · Datos compartidos al instante con el equipo · cada teléfono guarda una copia</div>
+</div>
+
+<!-- Área de impresión: se llena al generar el PDF -->
 <div id="printArea"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -534,17 +429,14 @@ function render(){
   for(let x=S.hi;x<S.hf;x++)h+=`<div>${pad2(x)}:00</div>`;
   h+='</div>';
 
-  const ahora=new Date(),nowMin=ahora.getHours()*60+ahora.getMinutes();
   for(let i=0;i<7;i++){
-    const esHoy=iso(addD(w,i))==hoy;
-    const nowLine=esHoy&&nowMin>=S.hi*60&&nowMin<=S.hf*60?`<div class="now" style="top:${(nowMin-S.hi*60)/60*56}px"></div>`:"";
-    h+=`<div class="col${esHoy?" today":""}" data-day="${i}">`+nowLine+layout(vis().filter(t=>t.day==i)).map(({t,lane,n})=>{
+    h+='<div class="col">'+layout(vis().filter(t=>t.day==i)).map(({t,lane,n})=>{
       const top=(mins(t.s)-S.hi*60)/60*56;
       const ht=Math.max(28,(mins(t.e)-mins(t.s))/60*56-3);
       const dn=!!S.done[key(t)];
       return `<div class="ev ${n>1?"nar ":""}a${t.a} ${dn?"done":""}" role="button" tabindex="0" style="top:${top}px;height:${ht}px;left:calc(${lane*100/n}% + 2px);width:calc(${100/n}% - 4px)" data-id="${t.id}" aria-pressed="${dn}" title="${t.s} – ${t.e} ${esc(t.t)}">`+
         `<span class="ev-check" data-action="toggle" role="checkbox" aria-checked="${dn}" aria-label="${dn?"Reabrir":"Despachar"}" title="${dn?"Reabrir":"Despachar"}">✓</span>`+
-        `<b>${t.s} – ${t.e}</b><span class="nm">${esc(t.t)}</span><span class="ev-status">${dn?"Despachada":"Pendiente"}</span></div>`;
+        `<b>${t.s} – ${t.e}</b>${esc(t.t)}<span class="ev-status">${dn?"Despachada":"Pendiente"}</span></div>`;
     }).join("")+'</div>';
   }
   $("grid").innerHTML=h;
@@ -558,11 +450,6 @@ function render(){
   $("up").innerHTML=pend.length
     ? pend.map(t=>`<li><input type="checkbox" data-id="${t.id}" aria-label="Completar ${esc(t.t)}"><div class="t">${esc(t.t)}<small>${DN[t.day]} ${addD(w,t.day).getDate()} ${MS[addD(w,t.day).getMonth()]}, ${t.s}</small></div><span class="tag a${t.a}">${A[t.a][0].split(" ")[0]}</span></li>`).join("")
     : '<li>'+(all.length?'Todo completado':'Sin actividades. Agrega una abajo.')+'</li>';
-
-  const pc=all.length?Math.round(dn/all.length*100):0;
-  $("pDone").textContent=dn;$("pTot").textContent=all.length;$("pPct").textContent=pc+"%";$("pBar").style.width=pc+"%";
-  $("tiles").innerHTML=[[0,"Todas","#0f2740",all.length]].concat(Object.keys(A).map(k=>[+k,A[k][0],COL[k],all.filter(t=>t.a==k).length]))
-    .map(([k,n,c,q])=>`<button class="area" type="button" data-f="${k}" aria-pressed="${flt==k}"><i class="dot" style="background:${c}"></i>${n}<em>${q}</em></button>`).join("");
 
   donut($("d1"),Object.keys(A).map(k=>[A[k][0],all.filter(t=>t.a==k).length,COL[k]]),all.length,"Tareas");
   const p=all.length?Math.round(dn/all.length*100):0;
@@ -591,9 +478,7 @@ $("grid").onclick=e=>{
   const c=e.target.closest(".ev-check");
   if(c){e.stopPropagation();const b=c.closest(".ev");if(b)tog(b.dataset.id);return}
   const b=e.target.closest(".ev");
-  if(b){edit(b.dataset.id);return}
-  const col=e.target.closest(".col");
-  if(col){const y=e.clientY-col.getBoundingClientRect().top;nuevo(+col.dataset.day,S.hi+Math.floor(y/56))}
+  if(b)edit(b.dataset.id);
 };
 $("grid").onkeydown=e=>{
   if((e.key=="Enter"||e.key==" ")&&e.target.classList.contains("ev")){e.preventDefault();edit(e.target.dataset.id)}
@@ -711,16 +596,19 @@ function makePdf(){
   pdf.save(`Planificacion_incubacion_semana_${iso(w)}.pdf`);
 }
 $("btnPdf").onclick=async()=>{
-  const b=$("btnPdf"),txt=b.innerHTML;b.disabled=true;b.textContent="Generando PDF…";
+  const b=$("btnPdf"),txt=b.textContent;b.disabled=true;b.textContent="Generando PDF…";
   try{if(!window.jspdf)await loadScript(JSPDF_URL);makePdf()}
   catch(e){console.error(e);buildPrint();alert("No se pudo crear el PDF directamente. Se abrirá la impresión: elige «Guardar como PDF».");window.print()}
-  finally{b.disabled=false;b.innerHTML=txt}
+  finally{b.disabled=false;b.textContent=txt}
 };
 
+$("tiles").innerHTML=[`<button class="tile t0" data-f="0" aria-pressed="true"><span>🗓️</span>Todas</button>`]
+  .concat(Object.keys(A).map(k=>`<button class="tile t${k}" data-f="${k}" aria-pressed="false"><span>${A[k][1]}</span>${A[k][0]}</button>`)).join("");
 $("tiles").onclick=e=>{
-  const b=e.target.closest(".area");
+  const b=e.target.closest(".tile");
   if(!b)return;
   flt=+b.dataset.f;
+  document.querySelectorAll(".tile").forEach(x=>x.setAttribute("aria-pressed",x==b));
   render();
 };
 
@@ -736,30 +624,16 @@ function mode(id){
   $("ftt").textContent=e?"Editar actividad":"Nueva actividad";
   $("fst").textContent=e?"Los cambios aplican a todas las semanas":"Se repite cada semana";
   $("sb").textContent=e?"Guardar cambios":"Agregar actividad";
-  ["dl","xd"].forEach(i=>$(i).style.display=e?"":"none");
-  $("fst").style.color="";
+  ["dl","xd","xc"].forEach(i=>$(i).style.display=e?"":"none");
 }
-const dlg=$("dlg");
-function openDlg(){if(!dlg.open){try{dlg.showModal()}catch(e){dlg.setAttribute("open","")}}setTimeout(()=>$("ft").focus(),50)}
-function closeDlg(){if(dlg.open)dlg.close();mode(null);$("f").reset()}
-function nuevo(day,hour){
-  mode(null);$("f").reset();
-  if(day!=null)$("fd").value=day;
-  if(flt)$("fa").value=flt;
-  if(hour!=null){const h=Math.max(S.hi,Math.min(S.hf-1,hour));$("fs").value=pad2(h)+":00";$("fe").value=pad2(h+1)+":00"}
-  openDlg();
-}
-$("newAct").onclick=()=>nuevo(null,null);
-$("xx").onclick=closeDlg;
-dlg.addEventListener("cancel",e=>{e.preventDefault();closeDlg()});
-dlg.addEventListener("click",e=>{if(e.target===dlg)closeDlg()});
 function edit(id){
   const t=S.tasks.find(x=>x.id==id);
   if(!t)return;
   mode(id);
   $("ft").value=t.t;$("fd").value=t.day;$("fa").value=t.a;$("fs").value=t.s;$("fe").value=t.e;
   $("fdn").checked=!!S.done[key(t)];
-  openDlg();
+  $("f").scrollIntoView({behavior:"smooth",block:"center"});
+  $("ft").focus({preventScroll:true});
 }
 $("f").onsubmit=e=>{
   e.preventDefault();
@@ -773,11 +647,11 @@ $("f").onsubmit=e=>{
   const v={day:+$("fd").value,s:s,e:en,t:$("ft").value.trim(),a:+$("fa").value};
   if(eid){
     const id=eid,k=iso(wk())+":"+id,d=$("fdn").checked;
-    closeDlg();
+    mode(null);$("f").reset();
     commit(s=>{const t=s.tasks.find(x=>x.id==id);if(t)Object.assign(t,v);if(d)s.done[k]=true;else delete s.done[k]},"Edita: "+v.t);
   } else {
     const nt={id:"u"+Date.now()+Math.random().toString(36).slice(2,6),...v};
-    closeDlg();
+    mode(null);$("f").reset();
     commit(s=>{if(!s.tasks.some(x=>x.id==nt.id))s.tasks.push({...nt})},"Agrega: "+nt.t);
   }
 };
@@ -785,17 +659,18 @@ $("f").onsubmit=e=>{
 let xt=null;
 $("xd").onclick=()=>{
   if(!xt){
-    $("xd").textContent="¿Seguro? Toca otra vez";
-    xt=setTimeout(()=>{xt=null;$("xd").textContent="Eliminar"},4000);
+    $("xd").textContent="Toca otra vez para confirmar";
+    xt=setTimeout(()=>{xt=null;$("xd").textContent="Eliminar actividad"},4000);
     return;
   }
   clearTimeout(xt);xt=null;
-  $("xd").textContent="Eliminar";
+  $("xd").textContent="Eliminar actividad";
   const id=eid,tt=(S.tasks.find(x=>x.id==id)||{}).t||"";
-  closeDlg();
+  mode(null);$("f").reset();
   commit(s=>{s.tasks=s.tasks.filter(x=>x.id!=id);Object.keys(s.done).forEach(k=>{if(k.endsWith(":"+id))delete s.done[k]})},"Elimina: "+tt);
+  window.scrollTo({top:0});
 };
-$("xc").onclick=closeDlg;
+$("xc").onclick=()=>{mode(null);$("f").reset()};
 
 let rt=null;
 $("rst").onclick=()=>{
@@ -815,7 +690,6 @@ render();
 /* Conexión con el equipo */
 doc=loadDoc();saveDoc();refresh();
 startTeam();
-setInterval(()=>{if(!document.hidden&&!dlg.open)render()},60000);
 </script>
 </body>
 </html>
