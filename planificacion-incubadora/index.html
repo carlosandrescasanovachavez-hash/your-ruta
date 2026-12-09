@@ -52,7 +52,8 @@ aside .card{margin:0!important}
 .nav button:hover{background:#f4f8fb}
 .nav .rng{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-weight:700;background:#f8fafc}
 .nav label{font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
-.nav input[type=time]{width:auto;padding:6px}
+.nav select.hsel{width:auto;padding:6px 28px 6px 10px}
+select.hsel{font-variant-numeric:tabular-nums;cursor:pointer}
 
 /* Grilla semanal */
 .sc{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
@@ -187,8 +188,8 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
     <h2>Plan semanal <span id="sync" class="sync"></span></h2>
     <p class="sub">Toca una actividad para editarla · Pulsa ✓ para marcarla como despachada</p>
     <div class="nav">
-      <label>Inicio <input type="time" id="hIni" step="1800"></label>
-      <label>Término <input type="time" id="hFin" step="1800"></label>
+      <label>Inicio <select id="hIni" class="hsel"></select></label>
+      <label>Término <select id="hFin" class="hsel"></select></label>
       <button id="btnPdf" title="Descarga la semana visible como archivo PDF">Descargar PDF</button>
     </div>
     <div class="nav">
@@ -224,8 +225,8 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
           <option value="3">Jueves</option><option value="4">Viernes</option><option value="5">Sábado</option><option value="6">Domingo</option>
         </select>
         <select id="fa" aria-label="Área"></select>
-        <input type="time" id="fs" value="08:00" required aria-label="Inicio">
-        <input type="time" id="fe" value="09:00" required aria-label="Término">
+        <select id="fs" class="hsel" required aria-label="Inicio"></select>
+        <select id="fe" class="hsel" required aria-label="Término"></select>
         <label class="f" id="dl" style="display:none"><input type="checkbox" id="fdn" style="width:auto"> Completada esta semana</label>
         <button class="add" id="sb">Agregar actividad</button>
         <button type="button" class="add danger" id="xd" style="display:none">Eliminar actividad</button>
@@ -497,6 +498,18 @@ $("grid").onkeydown=e=>{
 };
 $("up").onchange=e=>{if(e.target.dataset.id)tog(e.target.dataset.id)};
 
+/* selectores de hora simples (24 h) en vez del reloj nativo */
+function fillT(id,from,to,step,def){
+  const el=$(id);
+  for(let m=from;m<=to;m+=step){const v=pad2(Math.floor(m/60))+":"+pad2(m%60),o=new Option(v,v,v==def,v==def);el.add(o)}
+}
+function setT(id,v){
+  const el=$(id);
+  if(![...el.options].some(o=>o.value==v)){const o=new Option(v,v);el.add(o);[...el.options].sort((a,b)=>a.value<b.value?-1:1).forEach(x=>el.add(x))}
+  el.value=v;
+}
+fillT("hIni",0,23*60,60);fillT("hFin",60,23*60,60);
+fillT("fs",0,23*60+30,30,"08:00");fillT("fe",30,23*60+30,30,"09:00");
 $("hIni").onchange=e=>{
   const v=parseInt(e.target.value,10);
   if(isNaN(v))return;
@@ -642,7 +655,7 @@ function edit(id){
   const t=S.tasks.find(x=>x.id==id);
   if(!t)return;
   mode(id);
-  $("ft").value=t.t;$("fd").value=t.day;$("fa").value=t.a;$("fs").value=t.s;$("fe").value=t.e;
+  $("ft").value=t.t;$("fd").value=t.day;$("fa").value=t.a;setT("fs",t.s);setT("fe",t.e);
   $("fdn").checked=!!S.done[key(t)];
   $("f").scrollIntoView({behavior:"smooth",block:"center"});
   $("ft").focus({preventScroll:true});
