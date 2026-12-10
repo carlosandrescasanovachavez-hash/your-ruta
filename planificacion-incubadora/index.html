@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<script>try{if(localStorage.getItem("psi_theme")=="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>
 :root{
   --bg:#eef3f7;--card:#ffffff;--ink:#0f2740;--mut:#5b6f84;--line:#dfe7ee;
@@ -197,6 +198,39 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
   .ev-status{display:none}
   .ev-check{width:16px;height:16px;font-size:10px;right:2px;top:auto;bottom:2px}
 }
+
+/* ---- Modo oscuro ---- */
+.theme{border:0;background:#ffffff1a;color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;display:flex;align-items:center;gap:6px;transition:background-color .15s}
+.theme:hover{background:#ffffff33}
+html[data-theme=dark]{color-scheme:dark;
+  --bg:#0b1520;--card:#132130;--ink:#e3ebf3;--mut:#93a6ba;--line:#24364a;--navy:#1f6fa3;--navy2:#6fb6e8;--accent:#3cc2bb;
+  --c1b:#1d3a63;--c2b:#4d2238;--c3b:#16433f;--c4b:#342a5e;--c5b:#1b4430;--c6b:#4d3416;--c7b:#2b3846}
+html[data-theme=dark] .hero{background:linear-gradient(135deg,#0a2c44 0%,#05192a 100%)}
+html[data-theme=dark] .nav .rng,html[data-theme=dark] .dh{background:#182a3c}
+html[data-theme=dark] .dh.today{background:#123a3c}
+html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] .tp-btn{background:#0f1c29}
+html[data-theme=dark] .tp-btn:hover{border-color:#3d5a76}
+html[data-theme=dark] .ev{border-color:#ffffff14}
+html[data-theme=dark] .ev-check{background:#ffffff26;border-color:#ffffff40;color:#fff}
+html[data-theme=dark] .sync.bad{background:#1d2e40;color:#93a6ba}
+html[data-theme=dark] .sync.ok{background:#174a2f;color:#8ee0ae}
+html[data-theme=dark] .add.sec{background:#475668}
+html[data-theme=dark] .del button,html[data-theme=dark] .accmsg{color:#ff8a8a}
+html[data-theme=dark] .footer{color:#6f8296}
+html[data-theme=dark] .clk{background:#132130}
+html[data-theme=dark] .clk-hd{background:linear-gradient(135deg,#0a2c44,#05192a)}
+html[data-theme=dark] .clk-face{background:#0f1c29}
+html[data-theme=dark] .clk-hand,html[data-theme=dark] .clk-c,html[data-theme=dark] .clk-n.on,html[data-theme=dark] .clk-ft button.ok{background:#2f86c4}
+html[data-theme=dark] .clk-n.on,html[data-theme=dark] .clk-ft button.ok{color:#fff}
+html[data-theme=dark] .clk-ft button{color:#8cc8f0}
+html[data-theme=dark] .clk-tm button.on{color:#05192a}
+@media(hover:hover){
+  html[data-theme=dark] .nav button:hover{background:#1b2f44;border-color:#34506b}
+  html[data-theme=dark] .up li:hover{background:#172a3d;border-color:#34506b}
+  html[data-theme=dark] .card:hover{box-shadow:0 4px 18px #0006}
+  html[data-theme=dark] .clk-ft button:hover{background:#1b2f44}
+  html[data-theme=dark] .clk-ft button.ok:hover{background:#3a95d6}
+}
 </style>
 </head>
 <body>
@@ -209,6 +243,7 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--lin
     <p>Organiza · Programa · Controla</p>
   </div>
   <div class="date" id="date"></div>
+  <button type="button" class="theme" id="theme"></button>
 </header>
 
 <nav class="tiles" aria-label="Filtrar por área" id="tiles"></nav>
@@ -599,6 +634,15 @@ const clock=(()=>{
   document.addEventListener("keydown",e=>{if(!bg.hidden&&e.key=="Escape")close();if(!bg.hidden&&e.key=="Enter"){e.preventDefault();q(".ok").click()}});
   return{open(s,l,oh,btn){sel=s;onlyH=oh;back=btn;const p=(s.value||"08:00").split(":");h=+p[0];m=+p[1];step="h";
     q(".clk-lbl").textContent=l+(oh?" · elige la hora":" · elige hora y minutos");bg.hidden=false;draw();q(".ok").focus()}};
+})();
+
+/* ---- Botón claro / oscuro ---- */
+(function(){
+  const b=$("theme"),r=document.documentElement;
+  const paint=()=>{const d=r.dataset.theme=="dark";b.textContent=d?"☀️ Claro":"🌙 Oscuro";b.title=d?"Cambiar a modo claro":"Cambiar a modo oscuro"};
+  b.onclick=()=>{if(r.dataset.theme=="dark")delete r.dataset.theme;else r.dataset.theme="dark";
+    try{localStorage.setItem("psi_theme",r.dataset.theme||"light")}catch(e){}paint()};
+  paint();
 })();
 function syncT(){["hIni","hFin","fs","fe"].forEach(i=>$(i)._sync&&$(i)._sync())}
 ["hIni","hFin","fs","fe"].forEach(prettyT);
