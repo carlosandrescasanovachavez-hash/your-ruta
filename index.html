@@ -83,6 +83,20 @@ select option{color:#0b1d4d}
 @keyframes fade{to{opacity:1}}
 @keyframes load{to{width:100%}}
 @media(max-width:470px){.grid{grid-template-columns:1fr}.map{height:380px}h1{font-size:28px}}
+/* compartir */
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.sharebtn{padding:8px 13px;font-size:13px;border-radius:999px}
+#share{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(2,8,23,.7);backdrop-filter:blur(4px)}
+#share.open{display:flex}
+.sharebox{width:100%;max-width:360px;background:linear-gradient(160deg,#0b2463,#0a2a6b);border:1px solid var(--card-b);border-radius:22px;padding:20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .3s cubic-bezier(.2,1.2,.4,1)}
+.sharebox h3{margin:0 0 4px;font-size:20px}.sharebox p{margin:0 0 14px;color:var(--mut);font-size:13px}
+.sharebox img{width:100%;max-width:240px;border-radius:14px;display:block;margin:0 auto 14px}
+.sharebox .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sharebox .opts button,.sharebox .opts a{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;border-radius:12px;padding:12px 10px;font-size:14px;font-weight:650;background:rgba(255,255,255,.08);border:1px solid var(--card-b);color:var(--txt)}
+.sharebox .opts .wa{background:#16a34a;border-color:transparent;color:#fff}
+.sharebox .link{margin-top:12px;font-size:11px;color:var(--mut);word-break:break-all}
+.sharebox .close{margin-top:12px;width:100%}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition:none!important}.reveal,h1{opacity:1;transform:none}}
 </style>
 </head>
@@ -91,7 +105,7 @@ select option{color:#0b1d4d}
 <main class="app">
 <header>
 <div><h1>📍 <span class="t" id="title">Your Ruta</span></h1><div class="sub" id="subt" data-text="GPS + recorrido del día"></div></div>
-<div id="status" class="status">Esperando GPS</div>
+<div class="hright"><div id="status" class="status">Esperando GPS</div><button id="shareBtn" class="sharebtn primary">🔗 Compartir</button></div>
 </header>
 
 <h2 class="reveal" style="margin-top:0">Resumen de hoy</h2>
@@ -158,6 +172,22 @@ select option{color:#0b1d4d}
 <div class="card"><div class="label">Altitud</div><div id="altitude" class="value">—</div></div>
 </section>
 </main>
+
+<div id="share" role="dialog" aria-modal="true" aria-labelledby="shareT">
+<div class="sharebox">
+<h3 id="shareT">Comparte Your Ruta</h3>
+<p>Escanea el código o envía el link de la app</p>
+<img src="qr-your-ruta.png" alt="Código QR para abrir Your Ruta">
+<div class="opts">
+<a id="shWa" class="wa" target="_blank" rel="noopener">💬 WhatsApp</a>
+<a id="shMail">✉️ Correo</a>
+<button id="shCopy">📋 Copiar link</button>
+<button id="shMore">📤 Más opciones</button>
+</div>
+<div class="link" id="shLink"></div>
+<button class="close" id="shClose">Cerrar</button>
+</div>
+</div>
 
 <script>
 /* ---- presentación ---- */
@@ -732,6 +762,28 @@ $('reset').onclick=()=>{
  delete store[dayKey()];save();line.setLatLngs([]);lineCase.setLatLngs([]);render();
 };
 
+
+/* ---- compartir la app ---- */
+(function(){
+ const URL_APP='https://carlosandrescasanovachavez-hash.github.io/your-ruta/';
+ const TXT='Te comparto Your Ruta, una app para registrar tus recorridos con GPS: '+URL_APP;
+ const box=$('share');
+ $('shLink').textContent=URL_APP;
+ $('shWa').href='https://wa.me/?text='+encodeURIComponent(TXT);
+ $('shMail').href='mailto:?subject='+encodeURIComponent('Te comparto la app Your Ruta')+'&body='+encodeURIComponent(TXT);
+ if(!navigator.share)$('shMore').style.display='none';
+ const close=()=>box.classList.remove('open');
+ $('shareBtn').onclick=()=>box.classList.add('open');
+ $('shClose').onclick=close;
+ box.onclick=e=>{if(e.target===box)close()};
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ $('shMore').onclick=()=>navigator.share({title:'Your Ruta',text:'App para registrar tus recorridos con GPS',url:URL_APP}).catch(()=>{});
+ $('shCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(URL_APP);$('shCopy').textContent='✅ Copiado'}
+  catch(e){const r=document.createRange();r.selectNodeContents($('shLink'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$('shCopy').textContent='Mantén presionado el link'}
+  setTimeout(()=>$('shCopy').textContent='📋 Copiar link',2500);
+ };
+})();
 
 /* ---- inicio ---- */
 try{const m=localStorage.getItem('yourruta:mode');if(MODES[m]){$('mode').value=m;marker.setIcon(iconFor(m))}}catch(e){}
