@@ -6,12 +6,19 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
 ## Qué hace
 
 - **Contar objetos en una imagen**: foto, galería, cámara en vivo o un cuadro pausado de un video.
-- **Tres formas de reconocer** (en *¿Qué hay en la imagen?*):
+- **Cuatro formas de reconocer** (en *¿Qué hay en la imagen?*):
   - **🤖 IA · cualquier lugar** (predeterminado): un detector de objetos que corre en el propio teléfono
-    (MediaPipe, EfficientDet-Lite2) reconoce 80 tipos comunes: personas, animales, vehículos, sillas,
-    mesas, botellas, tazas, frutas, celulares… Muestra un cuadro y el nombre de cada uno, el desglose
-    **por tipo** (toca un tipo para contar solo ese) y los **dudosos** con cuadro punteado `?`, que se
-    suman con un toque en *✏️ Corregir*. Se descarga la primera vez (unos 20 MB) y luego queda en caché.
+    (D-FINE, licencia Apache 2.0, con transformers.js) reconoce 80 tipos comunes: personas, animales,
+    vehículos, sillas, mesas, botellas, tazas, frutas, celulares… Muestra un cuadro y el nombre de cada uno,
+    el desglose **por tipo** (toca un tipo para contar solo ese) y los **dudosos** con cuadro punteado `?`,
+    que se suman con un toque en *✏️ Corregir*. Se descarga la primera vez (unos 15 MB) y luego queda en caché.
+    - **Rango probable y confianza**: la app vuelve a contar con un poco más y un poco menos de exigencia.
+      Si el número casi no cambia, la confianza es alta; si cambia mucho, es baja y se muestra el rango
+      (por ejemplo *18–21 · lo más probable 20*).
+    - **Exigencia de la IA** (60 % por defecto): más alta cuenta solo lo seguro; más baja cuenta más.
+  - **⚪ Redondos · montón**: para pelotas, frutas, monedas o tapas amontonadas, aunque se toquen y el
+    fondo sea desordenado. Busca formas circulares de un mismo tamaño (sin IA, funciona sin internet).
+    **Toca una** para enseñarle el tamaño exacto; *↺ Tamaño automático* vuelve a calcularlo solo.
   - **📄 Fondo liso**: para piedras, semillas o piezas sobre una hoja blanca; usa la sombra para ignorar
     dibujos y manchas. Si la imagen no tiene un fondo liso, la app lo avisa y ofrece pasar a IA.
   - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
@@ -28,6 +35,11 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
   - **🖼️ Galería**: abre fotos **o videos**;
   - **⏺ Grabar**: graba lo que se ve (imagen + marcas + contador) y lo descarga como MP4/WebM;
   - **Cruce de línea**: cuenta lo que cruza una línea, en vivo o en un video de la galería.
+  - **Total en video con IA**: cada persona, auto u objeto recibe un número (`#1 · persona`, `#2 · auto`…)
+    y se cuenta **una sola vez** aunque aparezca en muchos cuadros. El resumen muestra el total de distintos,
+    el total por tipo y cuántos hay en pantalla ahora; *↺ Reiniciar total* empieza de nuevo.
+    Un video de la galería se analiza paso a paso (cada 0,3 s), así no se salta nada aunque el teléfono sea
+    lento; al terminar avisa el total.
 - **Historial** con miniatura, desglose por color y correcciones; exportación a CSV.
 
 ## Uso

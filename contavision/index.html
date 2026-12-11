@@ -116,12 +116,13 @@ input[type=range]{width:100%;accent-color:#22d3ee}
 details{border-top:1px solid rgba(255,255,255,.08);margin-top:12px;padding-top:10px}
 summary{cursor:pointer;font-size:13px;color:#bfe7fb}
 [data-only]{display:none}
-body.m-image [data-only~=image],body.m-line [data-only~=line],body.d-color [data-only~=color],body.s-paint [data-only~=paint],body.s-ai [data-only~=ai]{display:block}
+body.m-image [data-only~=image],body.m-line [data-only~=line],body.d-color [data-only~=color],body.s-paint [data-only~=paint],body.s-ai [data-only~=ai],body.s-round [data-only~=round]{display:block}
 body.m-image .toggle[data-only~=image],body.s-ai .toggle[data-only~=ai]{display:flex}
-body.d-color [data-hide~=color],body.s-paint [data-hide~=paint],body.s-ai [data-hide~=ai]{display:none!important}
+body.d-color [data-hide~=color],body.s-paint [data-hide~=paint],body.s-ai [data-hide~=ai],body.s-round [data-hide~=round]{display:none!important}
 button.cchip{cursor:pointer;color:inherit;font:inherit}
 .cchip.on{border-color:#22d3ee;background:rgba(34,211,238,.28)}
 .seg.three button{font-size:12.5px;padding:9px 4px}
+.seg.four{flex-wrap:wrap}.seg.four button{flex:1 1 40%;font-size:12.5px;padding:9px 4px}
 
 /* corrección manual */
 .editbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:10px;border-radius:14px;
@@ -214,16 +215,23 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
 
     <div class="ctl">
       <h2 style="margin-top:6px">¿Qué hay en la imagen?</h2>
-      <div class="seg three" id="segScene">
+      <div class="seg four" id="segScene">
         <button data-v="ai" class="on">🤖 IA · cualquier lugar</button>
+        <button data-v="round">⚪ Redondos · montón</button>
         <button data-v="real">📄 Fondo liso</button>
         <button data-v="paint">🎨 Pintura</button>
       </div>
-      <div class="note" data-only="ai">Reconoce 80 tipos de objetos comunes (personas, animales, vehículos, sillas, mesas, botellas, tazas, frutas, celulares…). Toca un tipo en el resumen para contar <b>solo ese</b>. No reconoce piedras, semillas ni piezas: para eso usa <b>📄 Fondo liso</b>.</div>
+      <div class="note" data-only="ai">Reconoce 80 tipos de objetos comunes (personas, animales, vehículos, sillas, mesas, botellas, tazas, frutas, celulares…). Toca un tipo en el resumen para contar <b>solo ese</b>. No reconoce piedras, semillas ni piezas: para eso usa <b>📄 Fondo liso</b>. Para un montón de pelotas, frutas o monedas usa <b>⚪ Redondos</b>.</div>
       <div class="note" data-only="real">Para objetos sobre una hoja blanca o un fondo liso (piedras, semillas, piezas), con luz de lado.</div>
+      <div class="note" data-only="round">Para pelotas, frutas, monedas o tapas <b>amontonadas</b>, aunque se toquen y el fondo sea desordenado: busca formas redondas de un mismo tamaño. <b>Toca una</b> en la imagen para enseñarme su tamaño.</div>
+      <div class="ctl" data-only="round">
+        <label>Tamaño del objeto <em id="vRoundR"></em></label>
+        <button class="btn sm" id="bRoundAuto">↺ Tamaño automático</button>
+      </div>
       <div class="ctl" data-only="ai">
-        <label>Seguridad mínima de la IA <em id="vAiThr"></em></label>
-        <input type="range" id="aiThr" min="15" max="85" step="5">
+        <label>Exigencia de la IA <em id="vAiThr"></em></label>
+        <input type="range" id="aiThr" min="20" max="80" step="5">
+        <div class="note">Más alta: cuenta solo lo que está segura (puede faltar alguno). Más baja: cuenta más (puede sobrar alguno). Lo normal es 60%.</div>
       </div>
       <div class="toggle" data-only="ai"><span>🔎 Buscar objetos pequeños en fotos (más lento, puede confundirse más)</span><input type="checkbox" id="aiTiles"></div>
       <div class="note" data-only="paint">Cuenta figuras pintadas, dibujadas, impresas o en una pantalla: no exige sombra. Si el fondo tiene muchos colores, usa <b>Por color</b> y toca una de las figuras.</div>
@@ -238,7 +246,7 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <div class="note" data-only="line">Cuenta cada objeto que cruza la línea en el video (en vivo o un video de la galería). Pensado para pasar piedras (o peces) por un canal frente a la cámara fija.</div>
     </div>
 
-    <div class="ctl" data-hide="ai">
+    <div class="ctl" data-hide="ai round">
       <h2 style="margin-top:6px">Cómo detectar</h2>
       <div class="seg" id="segDet">
         <button data-v="auto" class="on">Auto</button>
@@ -248,7 +256,7 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       </div>
     </div>
 
-    <div class="ctl" data-only="color" data-hide="ai">
+    <div class="ctl" data-only="color" data-hide="ai round">
       <label>Color elegido <span>toca un objeto en la imagen <span class="sw" id="swatch"></span></span></label>
       <label style="margin-top:8px">Tolerancia de color <em id="vTol"></em></label>
       <input type="range" id="tol" min="5" max="60" step="1">
@@ -257,15 +265,15 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <label>Sensibilidad <em id="vSens"></em></label>
       <input type="range" id="sens" min="-40" max="40" step="1">
     </div>
-    <div class="ctl" data-hide="ai">
+    <div class="ctl" data-hide="ai round">
       <label>Tamaño mínimo (ignora polvo/ruido) <em id="vMin"></em></label>
       <input type="range" id="minA" min="0" max="100" step="1">
     </div>
 
-    <div class="toggle" data-only="image" data-hide="paint ai"><span>Ignorar dibujos y manchas planas (el objeto debe tener sombra)</span><input type="checkbox" id="flat"></div>
-    <div class="toggle" data-only="image" data-hide="ai"><span>Separar objetos pegados (por forma y tamaño)</span><input type="checkbox" id="split"></div>
+    <div class="toggle" data-only="image" data-hide="paint ai round"><span>Ignorar dibujos y manchas planas (el objeto debe tener sombra)</span><input type="checkbox" id="flat"></div>
+    <div class="toggle" data-only="image" data-hide="ai round"><span>Separar objetos pegados (por forma y tamaño)</span><input type="checkbox" id="split"></div>
 
-    <div data-only="image" data-hide="ai">
+    <div data-only="image" data-hide="ai round">
       <div class="calib">
         <input type="number" id="realN" min="1" inputmode="numeric" placeholder="N real">
         <button class="btn sm" id="bCal">🎯 Calibrar</button>
@@ -295,7 +303,7 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bReset">↺ Reiniciar conteo</button></div>
     </div>
 
-    <details data-hide="ai">
+    <details data-hide="ai round">
       <summary>Ajustes avanzados</summary>
       <div class="ctl">
         <label>Limpieza (separa objetos que apenas se tocan) <em id="vClean"></em></label>
@@ -323,12 +331,13 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <div class="tile"><b id="t3">–</b><span id="t3l">Cobertura del área</span></div>
       <div class="tile"><b id="t4">–</b><span id="t4l">Variación de tamaño</span></div>
     </div>
-    <div class="histo" data-only="image" data-hide="ai">
+    <div class="histo" data-only="image" data-hide="ai round">
       <canvas id="histo"></canvas>
       <small>Distribución de tamaños (1× = tamaño de un objeto). Ámbar = cúmulos.</small>
     </div>
     <div class="row">
       <button class="btn ok" id="bSave">💾 Guardar conteo</button>
+      <button class="btn" id="bResetT" hidden>↺ Reiniciar total</button>
       <button class="btn" id="bImg">⬇️ Descargar imagen</button>
     </div>
   </section>
@@ -361,6 +370,7 @@ const PRESETS = {
   objetos:  {name:'Objetos',   emoji:'🔍', scene:'ai'},
   personas: {name:'Personas',  emoji:'🧍', scene:'ai', only:['person']},
   vehiculos:{name:'Vehículos', emoji:'🚗', scene:'ai', only:['car','truck','bus','motorcycle','bicycle']},
+  pelotas:  {name:'Pelotas',   emoji:'⚽', scene:'round'},
   piedras:  {name:'Piedras',   emoji:'🪨', scene:'real', det:'auto'},
   manzanas: {name:'Manzanas',  emoji:'🍎', scene:'real', det:'color', pick:{h:2,s:.7,v:.7}},
   cerezas:  {name:'Cerezas',   emoji:'🍒', scene:'real', det:'color', pick:{h:352,s:.75,v:.45}},
@@ -368,10 +378,11 @@ const PRESETS = {
   figuras:  {name:'Figuras',   emoji:'🎨', scene:'paint', det:'auto'}
 };
 const DEF = {cfgv:2, preset:'objetos', mode:'image', scene:'ai', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
-  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:35, aiOnly:null, aiTiles:false};
+  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null};
 const saved0 = load('contavision_cfg', {});
-if(saved0.cfgv!==2){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
-const S = Object.assign({}, DEF, saved0, {cfgv:2});
+if(saved0.cfgv!==2 && saved0.cfgv!==3 && saved0.cfgv!==4){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
+if(saved0.cfgv!==4) delete saved0.aiThr;                                                 // exigencia normal 60%
+const S = Object.assign({}, DEF, saved0, {cfgv:4});
 if(!PRESETS[S.preset]) S.preset='objetos';
 let src = null;           // 'cam' | 'video' (archivo) | 'photo'
 const isLiveSrc = () => src==='cam' || src==='video';
@@ -606,12 +617,29 @@ function sampleColor(d,w,h,x,y,r){
   return n?[rs/n,gs/n,bs/n]:[128,128,128];
 }
 
-/* ---------- IA: detector de objetos (MediaPipe, corre en el teléfono) ---------- */
-const MP_VER='0.10.14';
-const MP_BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
-const MP_MODEL='https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/1/efficientdet_lite2.tflite';
-const AI={st:'off', det:null, ms:0};
-const tileCv=document.createElement('canvas'), tctx=tileCv.getContext('2d');
+/* ---------- IA ----------
+   D-FINE-S (Apache 2.0) con transformers.js, dentro de un "worker" para que la pantalla no se trabe.
+   Fotos e imágenes congeladas: una pasada. Video de la galería: cuadro a cuadro. En vivo: tan seguido como alcance. */
+const TJS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const DF_MODEL='onnx-community/dfine_s_obj2coco-ONNX';
+const AI={st:'off', worker:null, busy:false, busyStill:false, ms:0, cache:null, pend:new Map(), seq:0, prog:0};
+const LBL_ALIAS={motorbike:'motorcycle',aeroplane:'airplane',sofa:'couch',pottedplant:'potted plant',diningtable:'dining table',tvmonitor:'tv'};
+const WORKER_SRC=`
+import { pipeline, RawImage, env } from '${TJS}';
+env.allowLocalModels=false;
+let det=null;
+self.onmessage=async e=>{ const m=e.data;
+  try{
+    if(m.type==='load'){
+      det=await pipeline('object-detection','${DF_MODEL}',{dtype:'uint8',device:'wasm',
+        progress_callback:p=>{ if(p.status==='progress' && p.total>1e6) self.postMessage({type:'progress',v:p.progress}); }});
+      self.postMessage({type:'ready'});
+    } else if(m.type==='detect'){
+      const out=await det(new RawImage(new Uint8ClampedArray(m.buf),m.w,m.h,3),{threshold:0.12,percentage:false});
+      self.postMessage({type:'result',id:m.id,dets:out.map(o=>({label:o.label,score:o.score,x:o.box.xmin,y:o.box.ymin,w:o.box.xmax-o.box.xmin,h:o.box.ymax-o.box.ymin}))});
+    }
+  }catch(err){ self.postMessage({type:m.type==='load'?'error':'result',id:m.id,err:String((err&&err.message)||err),dets:[]}); }
+};`;
 const COCO_ES={person:'persona',bicycle:'bicicleta',car:'auto',motorcycle:'moto',airplane:'avión',bus:'bus',train:'tren',truck:'camión',
   boat:'bote','traffic light':'semáforo','fire hydrant':'grifo','stop sign':'señal pare','parking meter':'parquímetro',bench:'banca',
   bird:'pájaro',cat:'gato',dog:'perro',horse:'caballo',sheep:'oveja',cow:'vaca',elephant:'elefante',bear:'oso',zebra:'cebra',giraffe:'jirafa',
@@ -636,60 +664,83 @@ function pl(s,n){
   return s+'es';
 }
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-async function loadAI(){
+function loadAI(){
   if(AI.st==='loading'||AI.st==='ready') return;
-  AI.st='loading'; updateSummary(true);
+  AI.st='loading'; AI.prog=0; updateSummary(true);
   try{
-    const {FilesetResolver,ObjectDetector}=await import(`${MP_BASE}/vision_bundle.mjs`);
-    const files=await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-    const opts=d=>({baseOptions:{modelAssetPath:MP_MODEL,delegate:d},runningMode:'IMAGE',maxResults:100,scoreThreshold:0.15});
-    try{ AI.det=await ObjectDetector.createFromOptions(files,opts('GPU')); }
-    catch(e){ AI.det=await ObjectDetector.createFromOptions(files,opts('CPU')); }
-    AI.st='ready'; toast('🤖 IA lista');
-  }catch(e){
-    console.error(e); AI.st='error';
-    toast('No se pudo cargar la IA. Revisa tu conexión a internet e intenta de nuevo.');
-  }
-  updateSummary(true); reprocessStill();
+    const wk=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'})),{type:'module'});
+    AI.worker=wk;
+    wk.onmessage=e=>{ const m=e.data;
+      if(m.type==='progress'){ AI.prog=m.v; updateSummary(true); }
+      else if(m.type==='ready'){ AI.st='ready'; toast('🤖 IA lista'); updateSummary(true); reprocessStill(); }
+      else if(m.type==='error') aiFail(m.err);
+      else if(m.type==='result'){ if(m.err) console.error('IA:',m.err); const r=AI.pend.get(m.id); if(r){ AI.pend.delete(m.id); r(m.dets); } }
+    };
+    wk.onerror=e=>aiFail(e.message||'worker');
+    wk.postMessage({type:'load'});
+  }catch(e){ aiFail(e.message); }
 }
-const inBox=(b,x,y)=>x>=b.box.x&&x<=b.box.x+b.box.w&&y>=b.box.y&&y<=b.box.y+b.box.h;
-function boxAt(list,x,y){ let best=null; for(const b of list) if(inBox(b,x,y)&&(!best||b.area<best.area)) best=b; return best; }
-/* Detecta en la imagen completa y, en fotos, también en 4 recortes (encuentra objetos chicos); une duplicados */
-function aiDetect(w,h,tiles){
-  const out=[], t0=performance.now();
-  const push=(d,ox,oy,cut)=>{ const c=d.categories&&d.categories[0]; if(!c) return; const b=d.boundingBox;
-    const x=ox+b.originX, y=oy+b.originY, bw=b.width, bh=b.height, e=3;
-    if(cut && ((cut.l&&x<ox+e)||(cut.t&&y<oy+e)||(cut.r&&x+bw>cut.x1-e)||(cut.b&&y+bh>cut.y1-e))) return;  // cortado por el recorte
-    out.push({x:Math.max(0,x),y:Math.max(0,y),w:Math.min(bw,w-Math.max(0,x)),h:Math.min(bh,h-Math.max(0,y)),label:c.categoryName,score:c.score}); };
-  for(const d of AI.det.detect(work).detections) push(d,0,0,null);
-  if(tiles){
-    const tw=Math.round(w*.6), th=Math.round(h*.6);
-    if(tileCv.width!==tw||tileCv.height!==th){ tileCv.width=tw; tileCv.height=th; }
-    for(const ty of [0,h-th]) for(const tx of [0,w-tw]){
-      tctx.drawImage(work,tx,ty,tw,th,0,0,tw,th);
-      for(const d of AI.det.detect(tileCv).detections) push(d,tx,ty,{l:tx>0,t:ty>0,r:tx+tw<w,b:ty+th<h,x1:tx+tw,y1:ty+th});
-    }
-  }
+function aiFail(msg){
+  console.error('IA:',msg); AI.st='error'; AI.busy=false; AI.busyStill=false;
+  if(AI.worker){ AI.worker.terminate(); AI.worker=null; }
+  for(const r of AI.pend.values()) r([]); AI.pend.clear();
+  toast('No se pudo cargar la IA. Revisa tu conexión a internet e intenta de nuevo.'); updateSummary(true);
+}
+function aiDetectImg(img){   // ImageData → Promise<[{label,score,x,y,w,h}]>
+  const n=img.width*img.height, rgb=new Uint8ClampedArray(n*3), d=img.data;
+  for(let i=0,j=0,k=0;i<n;i++,j+=4,k+=3){ rgb[k]=d[j]; rgb[k+1]=d[j+1]; rgb[k+2]=d[j+2]; }
+  return new Promise(res=>{ const id=++AI.seq; AI.pend.set(id,res);
+    AI.worker.postMessage({type:'detect',id,buf:rgb.buffer,w:img.width,h:img.height},[rgb.buffer]); });
+}
+function cropImg(img,x,y,w,h){
+  const o=new ImageData(w,h), sd=img.data, od=o.data;
+  for(let r=0;r<h;r++){ const st=((y+r)*img.width+x)*4; od.set(sd.subarray(st,st+w*4),r*w*4); }
+  return o;
+}
+/* une detecciones repetidas del mismo objeto */
+function nms(out){
   out.sort((a,b)=>b.score-a.score);
   const keep=[];
   for(const d of out){
     const dup=keep.some(k=>{ const ix=Math.max(0,Math.min(k.x+k.w,d.x+d.w)-Math.max(k.x,d.x)), iy=Math.max(0,Math.min(k.y+k.h,d.y+d.h)-Math.max(k.y,d.y));
       const I=ix*iy, U=k.w*k.h+d.w*d.h-I, mn=Math.min(k.w*k.h,d.w*d.h);
-      return k.label===d.label ? (I/U>0.5 || I/mn>0.75) : I/U>0.75; });
+      if(k.label!==d.label) return I/U>0.8;
+      // en una misma pasada la IA casi no repite: solo se quitan cuadros casi idénticos (así un niño delante de un adulto sigue contando)
+      return k.src===d.src ? I/U>0.7 : (I/U>0.5 || I/mn>0.8); });
     if(!dup) keep.push(d);
   }
-  AI.ms=performance.now()-t0;
   return keep;
 }
-function analyzeAI(useEdits){
-  const w=work.width, h=work.height;
+/* Detecta en la imagen completa y, si se pide, también en 4 recortes (encuentra objetos chicos) */
+async function aiDetectAll(img,tiles){
+  const t0=performance.now(), w=img.width, h=img.height, out=[];
+  const push=(d,ox,oy,cut,src)=>{ const x=ox+d.x, y=oy+d.y, e=3;
+    if(cut && ((cut.l&&x<ox+e)||(cut.t&&y<oy+e)||(cut.r&&x+d.w>cut.x1-e)||(cut.b&&y+d.h>cut.y1-e))) return;  // cortado por el recorte
+    out.push({x:Math.max(0,x),y:Math.max(0,y),w:Math.min(d.w,w-Math.max(0,x)),h:Math.min(d.h,h-Math.max(0,y)),label:LBL_ALIAS[d.label]||d.label,score:d.score,src}); };
+  for(const d of await aiDetectImg(img)) push(d,0,0,null,0);
+  if(tiles){
+    const tw=Math.round(w*.6), th=Math.round(h*.6);
+    for(const ty of [0,h-th]) for(const tx of [0,w-tw])
+      for(const d of await aiDetectImg(cropImg(img,tx,ty,tw,th))) push(d,tx,ty,{l:tx>0,t:ty>0,r:tx+tw<w,b:ty+th<h,x1:tx+tw,y1:ty+th},1+(tx>0)+2*(ty>0));
+  }
+  AI.ms=performance.now()-t0;
+  return nms(out);
+}
+const inBox=(b,x,y)=>x>=b.box.x&&x<=b.box.x+b.box.w&&y>=b.box.y&&y<=b.box.y+b.box.h;
+function boxAt(list,x,y){ let best=null; for(const b of list) if(inBox(b,x,y)&&(!best||b.area<best.area)) best=b; return best; }
+function analyzeAI(dets,w,h,useEdits){
   const thr=S.aiThr/100, only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
-  const raw=aiDetect(w,h,useEdits&&S.aiTiles)
-    .map((d,i)=>({id:i+1,cx:d.x+d.w/2,cy:d.y+d.h/2,area:d.w*d.h,est:1,box:d,label:d.label,es:esName(d.label),score:d.score}));
+  const want=b=>!only||only.includes(b.label);
+  const raw=dets.map((d,i)=>({id:i+1,cx:d.x+d.w/2,cy:d.y+d.h/2,area:d.w*d.h,est:1,box:d,label:d.label,es:esName(d.label),score:d.score}));
   const all=raw.filter(b=>b.score>=thr);
-  const valid=all.filter(b=>!only||only.includes(b.label)), others=all.filter(b=>only&&!only.includes(b.label));
+  const valid=all.filter(want), others=all.filter(b=>!want(b));
+  // rango probable: cuántos contaría con un poco menos y un poco más de exigencia
+  const cnt=t=>raw.filter(b=>b.score>=t && want(b)).length;
+  const range={lo:cnt(Math.max(.12,thr-.08)), hi:cnt(Math.min(.95,thr+.08))};
+  // en video: detecciones algo más débiles que solo sirven para no perder a alguien que ya se está siguiendo
+  const low=raw.filter(b=>b.score<thr && b.score>=Math.max(.25,thr-.2));
   // dudosos: un poco bajo el mínimo y del tipo que se cuenta → se muestran punteados para sumarlos con un toque
-  const maybe=raw.filter(b=>b.score<thr && b.score>=Math.max(.2,thr-.15) && (!only||only.includes(b.label)) &&
+  const maybe=raw.filter(b=>b.score<thr && b.score>=Math.max(.15,thr-.15) && want(b) &&
     !all.some(a=>{ const A=a.box,B=b.box, ix=Math.max(0,Math.min(A.x+A.w,B.x+B.w)-Math.max(A.x,B.x)), iy=Math.max(0,Math.min(A.y+A.h,B.y+B.h)-Math.max(A.y,B.y));
       return ix*iy > .6*Math.min(A.w*A.h,B.w*B.h) && a.label===b.label; }));
   for(const b of maybe) b.maybe=true;
@@ -712,12 +763,125 @@ function analyzeAI(useEdits){
   const G={}; for(const b of valid.concat(others)){ (G[b.label]||(G[b.label]={label:b.label,es:b.es,n:0})).n++; }
   const types=Object.values(G).sort((a,c)=>c.n-a.n);
   const avg=valid.length?valid.reduce((a,b)=>a+b.score,0)/valid.length:0;
-  return {w,h,lab:null,nLab:0,valid,others,maybe,flat:[],removed,adds,auto:valid.length,count:valid.length+adds.length,clusters:0,extra:0,
-    ref:1,calibrated:false,info:{ai:true},colors:[],types,avg,rRef,cv:0,cover:0,roi:{X0:0,X1:w,Y0:0,Y1:h}};
+  return {w,h,lab:null,nLab:0,valid,others,maybe,low,flat:[],removed,adds,auto:valid.length,count:valid.length+adds.length,clusters:0,extra:0,
+    ref:1,calibrated:false,info:{ai:true},colors:[],types,avg,range,rRef,cv:0,cover:0,roi:{X0:0,X1:w,Y0:0,Y1:h}};
 }
 function countLabel(n){
   if(S.scene==='ai' && S.aiOnly) return pl(esName(S.aiOnly),n);
   return PRESETS[S.preset].name.toLowerCase();
+}
+
+/* ---------- Redondos: pelotas, frutas o monedas amontonadas ----------
+   Transformada de Hough guiada por el gradiente de color: cada borde "vota" por el centro del círculo al que pertenecería.
+   Funciona aunque los objetos se toquen y el fondo tenga muchos colores. o.r = radio esperado (px) o automático. */
+function houghRound(d, W, H, o={}){
+  const s=Math.min(1,420/Math.max(W,H)), w=Math.max(8,Math.round(W*s)), h=Math.max(8,Math.round(H*s)), N=w*h;
+  const ch=[new Float32Array(N),new Float32Array(N),new Float32Array(N)], cnt=new Float32Array(N);
+  for(let y=0;y<H;y++){ const yy=Math.min(h-1,Math.floor(y*s)); for(let x=0;x<W;x++){
+    const i=yy*w+Math.min(w-1,Math.floor(x*s)), j=(y*W+x)*4; ch[0][i]+=d[j]; ch[1][i]+=d[j+1]; ch[2][i]+=d[j+2]; cnt[i]++; } }
+  for(let i=0;i<N;i++){ const c=cnt[i]||1; ch[0][i]/=c; ch[1][i]/=c; ch[2][i]/=c; }
+  const blur=a=>{ const t=new Float32Array(N), u=new Float32Array(N);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; t[i]=(a[i-(x>0)]+2*a[i]+a[i+(x<w-1)])/4; }
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; u[i]=(t[i-(y>0)*w]+2*t[i]+t[i+(y<h-1)*w])/4; }
+    return u; };
+  for(let c=0;c<3;c++) ch[c]=blur(blur(ch[c]));
+  const gx=new Float32Array(N), gy=new Float32Array(N), mag=new Float32Array(N);
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    const i=y*w+x; let bm=-1,bx=0,by=0;
+    for(let c=0;c<3;c++){ const a=ch[c];
+      const sx=a[i-w+1]+2*a[i+1]+a[i+w+1]-a[i-w-1]-2*a[i-1]-a[i+w-1];
+      const sy=a[i+w-1]+2*a[i+w]+a[i+w+1]-a[i-w-1]-2*a[i-w]-a[i-w+1];
+      const m=sx*sx+sy*sy; if(m>bm){ bm=m; bx=sx; by=sy; } }
+    gx[i]=bx; gy[i]=by; mag[i]=Math.sqrt(bm); }
+  const ms=[]; for(let i=0;i<N;i+=3) if(mag[i]>0) ms.push(mag[i]); ms.sort((a,b)=>a-b);
+  const T=Math.max(24, ms[Math.floor(ms.length*.5)]||0);
+  const ex=[], ey=[], eu=[], ev=[];
+  for(let y=2;y<h-2;y++) for(let x=2;x<w-2;x++){
+    const i=y*w+x, m=mag[i]; if(m<T) continue;
+    const ux=gx[i]/m, uy=gy[i]/m, dx=Math.round(ux), dy=Math.round(uy);
+    if(m<mag[i+dy*w+dx] || m<mag[i-dy*w-dx]) continue;     // borde fino
+    ex.push(x); ey.push(y); eu.push(ux); ev.push(uy); }
+  const nE=ex.length, md=Math.min(w,h), radii=[];
+  if(o.r){ const r0=o.r*s; for(let r=Math.max(3,r0*.82); r<=r0*1.3; r*=1.07) radii.push(r); }
+  else for(let r=Math.max(4,md*.025); r<=md*.32; r*=1.07) radii.push(r);
+  const acc=new Float32Array(N), A=new Float32Array(N), t=new Float32Array(N), cand=[];
+  radii.forEach((r,ri)=>{
+    acc.fill(0);
+    for(let k=0;k<nE;k++){
+      let x=Math.round(ex[k]+r*eu[k]), y=Math.round(ey[k]+r*ev[k]); if(x>=0&&y>=0&&x<w&&y<h) acc[y*w+x]++;
+      x=Math.round(ex[k]-r*eu[k]); y=Math.round(ey[k]-r*ev[k]); if(x>=0&&y>=0&&x<w&&y<h) acc[y*w+x]++; }
+    const q=Math.max(1,Math.round(r*.1));
+    for(let y=0;y<h;y++){ let sm=0; const row=y*w;
+      for(let x=-q;x<w;x++){ if(x+q<w) sm+=acc[row+x+q]; if(x-q-1>=0) sm-=acc[row+x-q-1]; if(x>=0) t[row+x]=sm; } }
+    for(let x=0;x<w;x++){ let sm=0;
+      for(let y=-q;y<h;y++){ if(y+q<h) sm+=t[(y+q)*w+x]; if(y-q-1>=0) sm-=t[(y-q-1)*w+x]; if(y>=0) A[y*w+x]=sm; } }
+    const norm=2*Math.PI*r;
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+      const i=y*w+x, v=A[i]; if(v<.2*norm) continue;
+      if(v<A[i-1]||v<A[i+1]||v<A[i-w]||v<A[i+w]||v<A[i-w-1]||v<A[i-w+1]||v<A[i+w-1]||v<=A[i+w+1]) continue;
+      cand.push({x,y,r,ri,s:v/norm}); }
+  });
+  if(o.probe){   // radio del objeto que se tocó
+    const px=o.probe.x*s, py=o.probe.y*s;
+    let b=null; for(const c of cand) if(Math.hypot(c.x-px,c.y-py)<Math.max(3,c.r*.3) && (!b||c.s>b.s)) b=c;
+    return b && b.s>=.35 ? b.r/s : 0;
+  }
+  const sup=(list,k)=>{ list.sort((a,b)=>b.s-a.s); const keep=[];
+    for(const c of list) if(!keep.some(q=>Math.hypot(q.x-c.x,q.y-c.y)<k*Math.max(q.r,c.r))) keep.push(c); return keep; };
+  let R0=o.r?o.r*s:0;
+  if(!R0){   // tamaño dominante: el que más superficie cubre con círculos convincentes
+    const hs=new Float32Array(radii.length);
+    for(const c of sup(cand.filter(c=>c.s>=.3),.8)) hs[c.ri]+=c.s*c.r*c.r;
+    let bv=0; for(let i=0;i<radii.length;i++){ const v=(hs[i-1]||0)*.5+hs[i]+(hs[i+1]||0)*.5; if(v>bv){ bv=v; R0=radii[i]; } }
+    if(!R0) return {circles:[], r:0, cut:0};
+  }
+  let keep=sup(cand.filter(c=>c.r>=R0*.82 && c.r<=R0*1.28),.78);
+  const top=keep.slice(0,Math.max(3,Math.ceil(keep.length*.3))).map(c=>c.s), ref=top.length?top[Math.floor(top.length/2)]:0;
+  const cut=Math.max(.25, ref*(o.rel||.5));
+  keep=keep.filter(c=>c.s>=cut);
+  return {circles:keep.map(c=>({x:(c.x+.5)/s, y:(c.y+.5)/s, r:c.r/s, s:c.s})), r:R0/s, cut};
+}
+function analyzeRound(img,useEdits){
+  const w=img.width, h=img.height, d=img.data, N=w*h, md=Math.min(w,h);
+  const res=houghRound(d,w,h,{r:S.roundR?S.roundR*md:0, rel:Math.max(.25,Math.min(.75,.5-S.sens/100))});
+  const C=res.circles; C.forEach((c,i)=>c.id=i+1);
+  const lab=new Int32Array(N);
+  for(const c of [...C].sort((a,b)=>a.s-b.s)){   // los más seguros quedan encima
+    const r=c.r*.92, x0=Math.max(0,Math.floor(c.x-r)), x1=Math.min(w-1,Math.ceil(c.x+r)), y0=Math.max(0,Math.floor(c.y-r)), y1=Math.min(h-1,Math.ceil(c.y+r));
+    for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) if((x-c.x)**2+(y-c.y)**2<=r*r) lab[y*w+x]=c.id; }
+  let valid=C.map(c=>({id:c.id,cx:c.x,cy:c.y,area:Math.PI*c.r*c.r,r:c.r,score:c.s,est:1,rel:1,weak:c.s<res.cut*1.2}));
+  const removed=[], adds=[];
+  if(useEdits && E.length){
+    const at=o=>lab[Math.min(h-1,Math.max(0,Math.round(o.y*h)))*w+Math.min(w-1,Math.max(0,Math.round(o.x*w)))];
+    for(const o of E){
+      if(o.t==='add'){ adds.push({x:o.x*w,y:o.y*h,rgb:sampleColor(d,w,h,Math.round(o.x*w),Math.round(o.y*h),2)}); continue; }
+      const id=at(o); if(!id) continue;
+      if(o.t==='del'){ const i=valid.findIndex(b=>b.id===id); if(i>=0){ removed.push(valid[i]); valid.splice(i,1); } }
+    }
+  }
+  const rRef=median(valid.map(b=>b.r))||res.r||10;
+  const rowTol=Math.max(4,1.2*rRef);
+  valid.sort((a,c)=>a.cy-c.cy);
+  let row=0,rowY=-1e9; for(const b of valid){ if(b.cy-rowY>rowTol){ row++; rowY=b.cy; } b.row=row; }
+  valid.sort((a,c)=>a.row-c.row||a.cx-c.cx);
+  // color de cada uno (sin las manchas negras de las pelotas) → desglose por color
+  const G={};
+  const addTo=rgb=>{ const nm=colorName(...rgb), g=G[nm]||(G[nm]={name:nm,n:0,r:0,g:0,b:0,m:0}); g.n++; g.r+=rgb[0]; g.g+=rgb[1]; g.b+=rgb[2]; g.m++; return nm; };
+  for(const b of valid){
+    const r=b.r*.6; let sr=0,sg=0,sb=0,k=0,ar=0,ag=0,ab=0,ak=0;
+    for(let y=Math.max(0,Math.round(b.cy-r));y<=Math.min(h-1,Math.round(b.cy+r));y+=2) for(let x=Math.max(0,Math.round(b.cx-r));x<=Math.min(w-1,Math.round(b.cx+r));x+=2){
+      if((x-b.cx)**2+(y-b.cy)**2>r*r) continue; const j=(y*w+x)*4;
+      ar+=d[j]; ag+=d[j+1]; ab+=d[j+2]; ak++;
+      if(Math.max(d[j],d[j+1],d[j+2])>80){ sr+=d[j]; sg+=d[j+1]; sb+=d[j+2]; k++; } }
+    b.rgb= k>ak*.2 ? [sr/k,sg/k,sb/k] : [ar/(ak||1),ag/(ak||1),ab/(ak||1)];
+    b.col=addTo(b.rgb);
+  }
+  for(const a of adds) a.col=addTo(a.rgb);
+  const colors=Object.values(G).map(g=>({name:g.name,n:g.n,css:`rgb(${Math.round(g.r/g.m)},${Math.round(g.g/g.m)},${Math.round(g.b/g.m)})`})).sort((a,c)=>c.n-a.n);
+  const rs=valid.map(b=>b.r), mr=rs.reduce((a,b)=>a+b,0)/(rs.length||1), sd=Math.sqrt(rs.reduce((a,b)=>a+(b-mr)**2,0)/(rs.length||1));
+  const auto=valid.length;
+  return {w,h,lab,nLab:C.length,valid,flat:[],removed,adds,auto,count:auto+adds.length,clusters:0,extra:0,ref:Math.PI*rRef*rRef,calibrated:false,
+    info:{round:true,r:res.r,weak:valid.filter(b=>b.weak).length},colors,rRef,cv:rs.length>1?sd/mr*100:0,cover:0,roi:{X0:0,X1:w,Y0:0,Y1:h}};
 }
 
 /* ---------- Análisis ---------- */
@@ -856,14 +1020,86 @@ function processFrom(el, sw, sh, W, isStill){
   if(work.width!==w||work.height!==h){ work.width=w; work.height=h; }
   wctx.drawImage(el,0,0,w,h);
   lastImg=wctx.getImageData(0,0,w,h);
-  if(S.scene==='ai'){
-    if(AI.st!=='ready'){ if(AI.st==='off') loadAI(); R=null; updateSummary(); return; }
-    R=analyzeAI(!!isStill);
-  } else R=analyze(lastImg, !!isStill);
+  if(S.scene==='ai'){ processAI(lastImg,!!isStill); return; }
+  R= S.scene==='round' ? analyzeRound(lastImg, !!isStill) : analyze(lastImg, !!isStill);
+  finishFrame();
+}
+function finishFrame(){
   buildOverlay(R);
-  if(S.mode==='line' && isLiveSrc() && !frozen) updateTracks(R);
-  else if(isLiveSrc() && !frozen){ liveHist.push(R.count); if(liveHist.length>9) liveHist.shift(); }
+  const live=isLiveSrc() && !frozen;
+  if(R.info.ai && live) aiTrack(R);
+  else if(S.mode==='line' && live) updateTracks(R);
+  else if(live){ liveHist.push(R.count); if(liveHist.length>9) liveHist.shift(); }
   updateSummary();
+}
+/* Seguimiento en video: cada persona/auto/objeto recibe un número (#1, #2…) y se cuenta UNA sola vez,
+   aunque aparezca en muchos cuadros. También detecta cuándo cruza la línea. */
+const AT={tracks:[], total:0, by:{}, next:1};
+function resetAT(){ AT.tracks=[]; AT.total=0; AT.by={}; AT.next=1; }
+function aiTrack(R){
+  const dets=R.valid.concat(R.others), low=R.low||[], W=R.w, H=R.h, vert=S.lineOri==='v', L=(vert?W:H)*S.linePos/100;
+  const side=(x,y)=>Math.sign((vert?x:y)-L)||1;
+  const only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null), wanted=l=>!only||only.includes(l);
+  const grp=l=>(l==='car'||l==='truck'||l==='bus')?'veh':l;   // auto/camioneta/bus se confunden entre cuadros
+  for(const t of AT.tracks){ t.px=t.cx+t.vx; t.py=t.cy+t.vy; t.ok=false; }
+  const usedD=new Set(), usedL=new Set();
+  const confirm=t=>{ if(t.counted) return; t.counted=true; AT.total++; AT.by[t.label]=(AT.by[t.label]||0)+1; t.num=AT.next++; };
+  const match=(list,used,onlyCounted)=>{
+    const pairs=[];
+    AT.tracks.forEach((t,ti)=>{ if(t.ok || (onlyCounted && !t.counted)) return; list.forEach((d,di)=>{
+      if(used.has(di) || grp(t.label)!==grp(d.label)) return;
+      const sz=Math.sqrt(Math.max(1,(t.w*t.h+d.box.w*d.box.h)/2)), dist=Math.hypot(t.px-d.cx,t.py-d.cy)/sz;
+      const ix=Math.max(0,Math.min(t.px+t.w/2,d.box.x+d.box.w)-Math.max(t.px-t.w/2,d.box.x)),
+            iy=Math.max(0,Math.min(t.py+t.h/2,d.box.y+d.box.h)-Math.max(t.py-t.h/2,d.box.y)), I=ix*iy, iou=I/(t.w*t.h+d.box.w*d.box.h-I);
+      const sc=Math.max(d.box.w*d.box.h,t.w*t.h)/Math.max(1,Math.min(d.box.w*d.box.h,t.w*t.h));   // cambio de tamaño
+      if((dist<1.1+.2*t.miss || iou>0.25) && sc<3.5) pairs.push([dist-iou,ti,di]); }); });
+    pairs.sort((a,b)=>a[0]-b[0]);
+    for(const [,ti,di] of pairs){
+      const t=AT.tracks[ti], d=list[di]; if(t.ok||used.has(di)) continue;
+      t.ok=true; used.add(di);
+      const s0=side(t.cx,t.cy);
+      t.vx=.5*(d.cx-t.cx)/(1+t.miss)+.5*t.vx; t.vy=.5*(d.cy-t.cy)/(1+t.miss)+.5*t.vy;
+      t.cx=d.cx; t.cy=d.cy; t.w=d.box.w; t.h=d.box.h; t.hits++; t.miss=0;
+      if(list===dets && (t.hits>=2 || d.score>=.85)) confirm(t);
+      d.tnum=t.num;
+      const s1=side(t.cx,t.cy);
+      if(S.mode==='line' && t.counted && !t.crossed && s0!==s1 && wanted(t.label)){
+        const okDir = S.dir==='any' || (S.dir==='pos'&&s1>s0) || (S.dir==='neg'&&s1<s0);
+        if(okDir){ t.crossed=true; if(!lineStart) lineStart=performance.now(); lineCount++; flashT=performance.now(); }
+      }
+    }
+  };
+  match(dets,usedD,false);
+  match(low,usedL,true);          // los ya contados siguen aunque la IA los vea más débiles en este cuadro
+  dets.forEach((d,di)=>{ if(usedD.has(di)) return;
+    const t={label:d.label,cx:d.cx,cy:d.cy,w:d.box.w,h:d.box.h,vx:0,vy:0,hits:1,miss:0,counted:false,ok:true};
+    if(d.score>=.85) confirm(t);
+    d.tnum=t.num; AT.tracks.push(t); });
+  for(const t of AT.tracks) if(!t.ok){ t.cx=t.px; t.cy=t.py; t.vx*=.6; t.vy*=.6; }
+  AT.tracks=AT.tracks.filter(t=>t.ok || ++t.miss<=(t.counted?10:3));
+}
+function atTotal(){   // total de distintos, solo de los tipos que se están contando
+  const only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
+  return Object.entries(AT.by).reduce((a,[k,v])=>a+(!only||only.includes(k)?v:0),0);
+}
+let aiQ=null;
+async function processAI(img,isStill){
+  if(AI.st!=='ready'){ if(AI.st==='off') loadAI(); if(isStill) R=null; updateSummary(); return; }
+  const myStill=isStill?still:null;
+  if(isStill && AI.cache && AI.cache.key===still.el && AI.cache.tiles===S.aiTiles){   // misma foto: no se vuelve a analizar
+    R=analyzeAI(AI.cache.raw,img.width,img.height,true); finishFrame(); return;
+  }
+  if(AI.busy){ if(isStill) aiQ={img,isStill}; return; }
+  AI.busy=true; AI.busyStill=isStill; if(isStill){ R=null; updateSummary(true); }
+  try{
+    const raw=await aiDetectAll(img, isStill&&S.aiTiles);
+    if(isStill){ if(!still||still!==myStill) return; AI.cache={key:still.el,tiles:S.aiTiles,raw}; }
+    else if(!isLiveSrc()||frozen||S.scene!=='ai') return;
+    R=analyzeAI(raw,img.width,img.height,isStill); finishFrame();
+  } finally {
+    AI.busy=false; AI.busyStill=false; updateSummary(true);
+    if(aiQ){ const q=aiQ; aiQ=null; processAI(q.img,q.isStill); }
+  }
 }
 
 /* ---------- Cruce de línea: seguimiento simple ---------- */
@@ -912,7 +1148,9 @@ function drawBadge(c,cw,ch,dpr){
   if(!R || (editing && !rec)) return;
   const P=PRESETS[S.preset], n=Math.round(shown);
   const fs=Math.round(Math.max(20*dpr,Math.min(38*dpr,cw*0.05))), pad=fs*.4;
-  const lbl = S.mode==='line' ? 'cruzaron la línea' : countLabel(n)+(R.adds.length||R.removed.length?' · corregido':'');
+  const lbl = S.mode==='line' ? 'cruzaron la línea'
+    : (R.info.ai && isLiveSrc() && !frozen) ? countLabel(n)+' en total'
+    : countLabel(n)+(R.adds.length||R.removed.length?' · corregido':'');
   c.save(); c.textBaseline='middle'; c.textAlign='left';
   c.font=`800 ${fs}px system-ui,sans-serif`; const t1=`${P.emoji} ${n}`, w1=c.measureText(t1).width;
   c.font=`600 ${Math.round(fs*.38)}px system-ui,sans-serif`; const w2=c.measureText(lbl).width;
@@ -1014,7 +1252,7 @@ function drawAIMarks(c,ox,oy,k,dpr){
   c.setLineDash([5*dpr,4*dpr]); c.lineWidth=1.4*dpr; c.strokeStyle='rgba(200,215,225,.5)';
   for(const b of (R.others||[])) { box(b); c.stroke(); }
   c.strokeStyle='rgba(255,181,71,.85)';
-  for(const b of (R.maybe||[])) { box(b); c.stroke(); tag(ox+b.box.x*k+b.box.w*k-24*dpr,oy+b.box.y*k,"?",'rgba(120,70,0,.85)'); }
+  if(!(isLiveSrc() && !frozen)) for(const b of (R.maybe||[])) { box(b); c.stroke(); tag(ox+b.box.x*k+b.box.w*k-24*dpr,oy+b.box.y*k,"?",'rgba(120,70,0,.85)'); }
   // quitados a mano
   c.strokeStyle='rgba(180,195,205,.9)';
   for(const b of R.removed){ box(b); c.stroke(); tag(ox+b.box.x*k,oy+b.box.y*k,'✕ '+b.es,'rgba(60,70,80,.9)'); }
@@ -1022,7 +1260,8 @@ function drawAIMarks(c,ox,oy,k,dpr){
   let n=0;
   for(const b of R.valid){
     n++; c.lineWidth=2.5*dpr; c.strokeStyle=b.inc?'#a78bfa':'#2de2c4'; box(b); c.stroke();
-    const t = S.mode==='line' ? b.es : many ? String(n) : `${n} · ${b.es}`;
+    const vid=isLiveSrc() && !frozen;
+    const t = vid ? (b.tnum ? `#${b.tnum} · ${b.es}` : b.es) : many ? String(n) : `${n} · ${b.es}`;
     tag(ox+b.box.x*k,oy+b.box.y*k,t,b.inc?'rgba(76,29,149,.9)':'rgba(4,70,72,.9)');
   }
   for(const a of R.adds){
@@ -1069,8 +1308,9 @@ function updateSummary(force){
   const hint=$('#hint'); hint.className='hint'; hint.textContent='';
   if(S.scene==='ai' && AI.st!=='ready' && (still||isLiveSrc())){
     if(AI.st==='error'){ hint.innerHTML='No se pudo cargar la IA (se necesita internet la primera vez). <button class="btn sm" data-fix="retry">↻ Reintentar</button>'; hint.className='hint warn'; }
-    else { hint.textContent='🤖 Cargando la IA… (solo la primera vez, unos 20 MB)'; }
+    else hint.textContent = `🤖 Descargando la IA… ${Math.round(AI.prog||0)}% (solo la primera vez, unos 15 MB)`;
   }
+  else if(S.scene==='ai' && AI.busyStill) hint.textContent='🤖 Analizando la imagen con IA…';
   if(!R){ $('#heroBreak').innerHTML=''; $('#colors').innerHTML=''; $('#colorsT').textContent=''; return; }
   if(R.info.needPick){ hint.textContent='👆 Toca un objeto en la imagen para elegir su color.'; hint.className='hint warn'; }
   else if(editing){ hint.textContent='✏️ Modo corrección activo: toca la imagen.'; }
@@ -1078,12 +1318,16 @@ function updateSummary(force){
   else if(S.mode==='line' && !isLiveSrc()){ hint.textContent='El cruce de línea funciona con video: en vivo (📹) o un video de la galería.'; hint.className='hint warn'; }
   else if(R.info.ai && S.mode==='image' && !R.valid.length && !R.adds.length){
     hint.innerHTML = R.others.length ? `Veo ${R.others.length} objeto${R.others.length>1?'s':''}, pero ninguno es del tipo elegido. <button class="btn sm" data-fix="all">Contar todo</button>`
-      : 'No reconozco objetos aquí. La IA conoce 80 tipos comunes; para piedras, semillas o piezas usa <button class="btn sm" data-fix="real">📄 Fondo liso</button>'; hint.className='hint warn'; }
+      : 'No reconozco objetos aquí. La IA conoce 80 tipos comunes. ¿Un montón de pelotas o frutas? <button class="btn sm" data-fix="round">⚪ Redondos</button> ¿Piedras o semillas? <button class="btn sm" data-fix="real">📄 Fondo liso</button>'; hint.className='hint warn'; }
   else if(R.info.ai && S.mode==='image' && R.maybe.length && still){
     hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (cuadro punteado ¿?). Si de verdad está${R.maybe.length>1?'n':''}, toca ✏️ Corregir y luego el cuadro para sumarlo.`; }
   else if(R.info.ai && S.mode==='image' && R.maybe.length && !still){
     hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (¿?). Congela la imagen para revisarlos.`; }
-  else if(!R.info.ai && S.mode==='image' && (R.cover>30 || R.valid.some(b=>b.rel>12))){
+  else if(R.info.round && S.mode==='image' && !R.valid.length && !R.adds.length){
+    hint.innerHTML='No encontré formas redondas. Toca el centro de una para enseñarme su tamaño, o prueba <button class="btn sm" data-fix="ai">🤖 IA</button>'; hint.className='hint warn'; }
+  else if(R.info.round && S.mode==='image' && !S.roundR && !editing){
+    hint.textContent='👆 ¿Sobra o falta alguna? Toca el centro de una para enseñarme el tamaño exacto, o usa ✏️ Corregir.'; }
+  else if(!R.info.ai && !R.info.round && S.mode==='image' && (R.cover>30 || R.valid.some(b=>b.rel>12))){
     hint.innerHTML='Esto no parece un fondo liso (una pieza, un paisaje…): aquí el conteo por manchas no sirve. <button class="btn sm" data-fix="ai">🤖 Usar IA</button>'; hint.className='hint warn'; }
   else if(S.mode==='image' && R.flat.length && R.flat.length>=R.valid.length*0.5){
     hint.innerHTML=`Ignoré ${R.flat.length} figura${R.flat.length>1?'s':''} sin sombra (✕ plano). ¿Es una pintura o un dibujo? <button class="btn sm" data-fix="paint">🎨 Contarlas también</button>`; hint.className='hint warn'; }
@@ -1092,17 +1336,34 @@ function updateSummary(force){
   else if(S.mode==='image' && !R.calibrated && R.clusters>R.valid.length*0.3 && R.valid.length>3){ hint.textContent='Muchos objetos pegados: sepáralos un poco o usa 🎯 Calibrar con un conteo real.'; hint.className='hint warn'; }
 
   const conf=$('#conf');
+  $('#bResetT').hidden = !(isLiveSrc() && R.info.ai);
   if(S.mode==='line'){
     target=lineCount;
     $('#heroTag').textContent='Cruce de línea';
-    $('#heroSub').textContent=`${P.name} que cruzaron la línea`;
+    $('#heroSub').textContent=`${R.info.ai?cap(countLabel(2)):P.name} que cruzaron la línea`;
     const mins=lineStart?(now-lineStart)/60000:0;
     setTile(1,R.valid.length,'En pantalla ahora');
-    setTile(2,tracks.length,'Objetos en seguimiento');
+    setTile(2,R.info.ai?AT.tracks.length:tracks.length,'Objetos en seguimiento');
     setTile(3,mins>0.05?(lineCount/mins).toFixed(1):'–','Ritmo (por minuto)');
     setTile(4,{any:'Ambos',pos:'→ / ↓',neg:'← / ↑'}[S.dir],'Sentido contado');
     conf.textContent=''; conf.className='conf';
     $('#heroBreak').innerHTML=''; $('#colors').innerHTML=''; $('#colorsT').textContent='';
+  } else if(R.info.ai && isLiveSrc() && !frozen){
+    // video / en vivo con IA: total de distintos (cada uno contado una vez)
+    target=atTotal();
+    const nm=cap(countLabel(2)), fem=/as$/.test(nm);
+    $('#heroTag').textContent= src==='video' ? (vidDone?'Video · terminado':`Video · analizando ${Math.round(vProg)}%`) : 'En vivo · total acumulado';
+    $('#heroSub').textContent=`${nm} distint${fem?'as':'os'} vist${fem?'as':'os'} en total`;
+    $('#heroBreak').innerHTML=`Ahora en pantalla: <b>${R.count}</b> · cada uno se cuenta una sola vez (#1, #2…)`;
+    const by=Object.entries(AT.by).sort((a,b)=>b[1]-a[1]), tot=by.reduce((a,[,v])=>a+v,0);
+    $('#colorsT').textContent = by.length ? 'Total por tipo · toca uno para contar solo ese' : '';
+    $('#colors').innerHTML = by.length ? `<button class="cchip${!S.aiOnly&&!P.only?' on':''}" data-type="">Todo <b>${tot}</b></button>`+
+      by.map(([k,v])=>`<button class="cchip${S.aiOnly===k?' on':''}" data-type="${k}">${cap(pl(esName(k),v))} <b>${v}</b></button>`).join('') : '';
+    setTile(1,R.count,'En pantalla ahora');
+    setTile(2,tot,'Distintos (todos los tipos)');
+    setTile(3,AT.tracks.length,'En seguimiento');
+    setTile(4,S.aiThr+'%','Exigencia de la IA');
+    conf.className='conf m'; conf.textContent= src==='video'&&vidDone ? 'Terminado' : 'Contando…';
   } else {
     const live=isLiveSrc() && !frozen;
     target= live ? Math.round(median(liveHist)) : R.count;
@@ -1110,7 +1371,7 @@ function updateSummary(force){
       : (src==='photo'?'Foto':src==='video'?'Cuadro del video':'Imagen congelada');
     const nm=cap(countLabel(2));
     $('#heroSub').textContent= R.info.ai ? `${nm} reconocid${/as$/.test(nm)?'as':'os'} por la IA`
-      : `${P.name} contad${P.name.endsWith('as')?'as':'os'}${S.scene==='paint'?' · pintura/dibujo':''}${R.calibrated?' · calibrado':''}`;
+      : `${P.name} contad${P.name.endsWith('as')?'as':'os'}${S.scene==='paint'?' · pintura/dibujo':R.info.round?' · formas redondas':''}${R.calibrated?' · calibrado':''}`;
     // desglose: automático + agregados − quitados
     const nA=R.adds.length, nR=R.removed.reduce((a,b)=>a+(b.est||1),0);
     $('#heroBreak').innerHTML = (nA||nR) && !live
@@ -1122,14 +1383,36 @@ function updateSummary(force){
       $('#colorsT').textContent = ts.length ? 'Por tipo · toca uno para contar solo ese' : '';
       $('#colors').innerHTML = ts.length ? `<button class="cchip${!S.aiOnly&&!P.only?' on':''}" data-type="">Todo <b>${tot}</b></button>`+
         ts.map(t=>`<button class="cchip${S.aiOnly===t.label?' on':''}" data-type="${t.label}">${cap(pl(t.es,t.n))} <b>${t.n}</b></button>`).join('') : '';
+      // confianza = cuánto cambiaría el conteo con un poco más o menos de exigencia (no la "seguridad" de cada cuadro)
+      const adj=nA-nR, lo=R.range.lo+adj, hi=R.range.hi+adj, spread=R.range.lo-R.range.hi;
+      if(!live && lo!==hi) $('#heroBreak').innerHTML += `${$('#heroBreak').innerHTML?'<br>':''}Rango probable: <b>${hi}–${lo}</b> · lo más probable <b>${R.count}</b>`;
       setTile(1,tot,'Reconocidos (todos)');
       setTile(2,ts.length,'Tipos distintos');
-      setTile(3,R.valid.length?Math.round(R.avg*100)+'%':'–','Seguridad promedio');
-      setTile(4,S.aiThr+'%','Seguridad mínima');
+      setTile(3,lo===hi?String(R.count):`${hi}–${lo}`,'Rango probable');
+      setTile(4,S.aiThr+'%','Exigencia de la IA');
+      const rel=spread/Math.max(1,R.auto);
       let c='a',t='Confianza alta';
-      if(!R.valid.length){c='b';t='Sin detección';}
-      else if(R.avg<.45){c='b';t='Confianza baja';}
-      else if(R.avg<.6){c='m';t='Confianza media';}
+      if(!R.valid.length && !R.adds.length){c='b';t='Sin detección';}
+      else if(nA||nR){c='a';t='Revisado a mano';}
+      else if(rel>.3||spread>=6){c='b';t='Confianza baja';}
+      else if(rel>.12||spread>=3){c='m';t='Confianza media';}
+      conf.className='conf '+c; conf.textContent=t;
+      return;
+    }
+    if(R.info.round){
+      const cs=R.colors||[];
+      $('#colorsT').textContent = cs.length>1 ? 'Por color' : '';
+      $('#colors').innerHTML = cs.length>1 ? cs.map(c=>`<span class="cchip"><i style="background:${c.css}"></i>${c.name} <b>${c.n}</b></span>`).join('') : '';
+      const wk=R.info.weak, rel=wk/Math.max(1,R.auto);
+      setTile(1,R.valid.length,'Formas redondas');
+      setTile(2,wk,'Dudosas (borde débil)');
+      setTile(3,S.roundR?'Aprendido':'Automático','Tamaño');
+      setTile(4,R.valid.length>1?R.cv.toFixed(0)+'%':'–','Variación de tamaño');
+      let c='a',t='Confianza alta';
+      if(!R.valid.length && !R.adds.length){c='b';t='Sin detección';}
+      else if(nA||nR){c='a';t='Revisado a mano';}
+      else if(rel>.25||R.cv>30){c='b';t='Confianza baja';}
+      else if(rel>.1||R.cv>20){c='m';t='Confianza media';}
       conf.className='conf '+c; conf.textContent=t;
       return;
     }
@@ -1205,24 +1488,69 @@ async function startCam(){
 }
 function stopCam(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; video.srcObject=null; } $('#bTorch').hidden=true; }
 function stopVid(){
+  if(vStep) vStep.stop=true;
   if(vidURL){ video.pause(); video.removeAttribute('src'); video.load(); URL.revokeObjectURL(vidURL); vidURL=null; }
 }
 /* Video desde la galería o grabado con la cámara del teléfono */
+let vStep=null, vidDone=false, vProg=0;
 function openVideo(file){
   stopCam(); stopVid();
   vidURL=URL.createObjectURL(file);
   video.srcObject=null; video.loop=false; video.muted=true; video.src=vidURL;
-  src='video'; frozen=false; still=null; R=null; liveHist=[]; resetLine(); resetEdits();
+  src='video'; frozen=false; still=null; R=null; liveHist=[]; resetLine(); resetEdits(); vidDone=false;
   $('#empty').style.display='none'; $('#bFreeze').hidden=false; $('#bFreeze').textContent='⏸ Pausar';
   setPill('live','Video'); syncSourceUI();
-  video.play().catch(()=>toast('Toca ⏸/▶ para reproducir el video'));
+  if(S.scene==='ai'){ video.addEventListener('loadeddata',()=>stepVideo(),{once:true}); video.load(); }
+  else video.play().catch(()=>toast('Toca ⏸/▶ para reproducir el video'));
 }
-video.addEventListener('ended',()=>{
-  if(src!=='video') return;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function seekTo(t){ return new Promise(res=>{ const done=()=>{ clearTimeout(to); res(); }; const to=setTimeout(res,3000);
+  video.addEventListener('seeked',done,{once:true}); video.currentTime=t; }); }
+/* Con IA, el video se analiza paso a paso (cada 0,3 s de video): no se salta nada aunque el teléfono sea lento */
+async function stepVideo(){
+  if(vStep || src!=='video') return;
+  const me=vStep={stop:false}; vidDone=false; video.pause();
+  const dt=0.3, myURL=vidURL;
+  try{
+    while(!me.stop && src==='video' && vidURL===myURL && S.scene==='ai'){
+      if(frozen){ await sleep(200); continue; }
+      if(AI.st!=='ready'){ if(AI.st==='off') loadAI(); if(AI.st==='error') break; await sleep(300); continue; }
+      const sw=video.videoWidth, sh=video.videoHeight; if(!sw){ await sleep(100); continue; }
+      const w=Math.min(960,sw), h=Math.round(sh*w/sw);
+      if(work.width!==w||work.height!==h){ work.width=w; work.height=h; }
+      wctx.drawImage(video,0,0,w,h); lastImg=wctx.getImageData(0,0,w,h);
+      AI.busy=true;
+      const raw=await aiDetectAll(lastImg,false);
+      AI.busy=false;
+      if(aiQ){ const q=aiQ; aiQ=null; processAI(q.img,q.isStill); }   // p. ej. una imagen congelada que esperaba
+      if(me.stop || vidURL!==myURL || S.scene!=='ai') break;
+      if(frozen) continue;
+      R=analyzeAI(raw,w,h,false); finishFrame();
+      const dur=video.duration||0; vProg=dur?Math.min(100,video.currentTime/dur*100):0;
+      setPill('live',`Analizando video ${Math.round(vProg)}%`);
+      if(!dur || video.currentTime+dt>=dur-0.02){ vidDone=true; break; }
+      await seekTo(video.currentTime+dt);
+    }
+  } finally { AI.busy=false; if(vStep===me) vStep=null; }
+  if(vidDone && src==='video'){ vProg=100; videoFinished(); }
+}
+function videoFinished(){
   setPill('still','Video terminado'); $('#bFreeze').textContent='↻ Repetir';
   const P=PRESETS[S.preset];
-  toast(S.mode==='line' ? `Video terminado: ${lineCount} ${P.name.toLowerCase()} cruzaron la línea` : `Video terminado: ${target} ${P.name.toLowerCase()}`);
+  if(S.scene==='ai') toast(S.mode==='line' ? `Video terminado: ${lineCount} ${countLabel(lineCount)} cruzaron la línea` : `Video terminado: ${atTotal()} ${countLabel(atTotal())} distintos en total`);
+  else toast(S.mode==='line' ? `Video terminado: ${lineCount} ${P.name.toLowerCase()} cruzaron la línea` : `Video terminado: ${target} ${P.name.toLowerCase()}`);
   if(rec) rec.stop();
+  updateSummary(true);
+}
+/* al cambiar entre IA y los otros modos con un video abierto */
+function syncVideoMode(){
+  if(src!=='video' || frozen) return;
+  if(S.scene==='ai'){ if(!vStep && !vidDone){ video.pause(); stepVideo(); } }
+  else { if(vStep) vStep.stop=true; if(!video.ended && !vidDone) video.play().catch(()=>{}); }
+}
+video.addEventListener('ended',()=>{
+  if(src!=='video' || S.scene==='ai') return;
+  videoFinished();
 });
 video.addEventListener('error',()=>{ if(src==='video') toast('No se pudo leer ese video (formato no compatible con este navegador)'); });
 
@@ -1270,13 +1598,15 @@ async function toggleTorch(){
 }
 function freeze(){
   if(!isLiveSrc()) return;
-  if(src==='video' && video.ended && !frozen){   // repetir el video
-    video.currentTime=0; resetLine(); liveHist=[]; video.play();
-    $('#bFreeze').textContent='⏸ Pausar'; setPill('live','Video'); return;
+  if(src==='video' && (video.ended||vidDone) && !frozen){   // repetir el video
+    resetLine(); liveHist=[]; vidDone=false; $('#bFreeze').textContent='⏸ Pausar'; setPill('live','Video');
+    if(S.scene==='ai'){ if(vStep) vStep.stop=true; seekTo(0).then(()=>{ vStep=null; stepVideo(); }); }
+    else { video.currentTime=0; video.play(); }
+    return;
   }
   if(!frozen){
     if(!video.videoWidth) return;
-    if(src==='video') video.pause();
+    if(src==='video' && !vStep) video.pause();
     frozenCv.width=video.videoWidth; frozenCv.height=video.videoHeight;
     frozenCv.getContext('2d').drawImage(video,0,0);
     still={el:frozenCv,w:frozenCv.width,h:frozenCv.height}; frozen=true; resetEdits();
@@ -1284,7 +1614,7 @@ function freeze(){
     reprocessStill();
   } else {
     frozen=false; still=null; liveHist=[]; resetEdits();
-    if(src==='video'){ video.play(); $('#bFreeze').textContent='⏸ Pausar'; setPill('live','Video'); }
+    if(src==='video'){ if(S.scene!=='ai') video.play(); $('#bFreeze').textContent='⏸ Pausar'; setPill('live','Video'); }
     else { $('#bFreeze').textContent='⏸ Congelar'; setPill('live','En vivo'); }
   }
   syncSourceUI();
@@ -1307,14 +1637,14 @@ function reprocessStill(){
   clearTimeout(rpT);
   rpT=setTimeout(()=>{ if(still){ processFrom(still.el,still.w,still.h,S.scene==='ai'?1280:1000,true); updateSummary(true); } },40);
 }
-function resetLine(){ tracks=[]; lineCount=0; lineStart=0; nextId=1; }
+function resetLine(){ tracks=[]; lineCount=0; lineStart=0; nextId=1; resetAT(); }
 function resetEdits(){ E=[]; EH=[]; }
 
 /* ---------- Bucle principal ---------- */
 let lastProc=0, procMs=60;
 function loop(t){
   requestAnimationFrame(loop);
-  if(isLiveSrc() && !frozen && video.readyState>=2 && video.videoWidth && !(src==='video' && video.paused)){
+  if(isLiveSrc() && !frozen && video.readyState>=2 && video.videoWidth && !(src==='video' && video.paused) && !(S.scene==='ai' && (AI.busy || src==='video'))){
     const iv=S.mode==='line'?0:Math.max(110,procMs*2);   // en celulares lentos procesa menos seguido
     if(t-lastProc>=iv){ lastProc=t; const t0=performance.now();
       processFrom(video,video.videoWidth,video.videoHeight,S.scene==='ai'?640:(S.mode==='line'?320:420));
@@ -1331,6 +1661,12 @@ view.addEventListener('click',e=>{
   const k=T.dw/R.w, wx=Math.round((px-T.ox)/k), wy=Math.round((py-T.oy)/k);
   if(wx<0||wy<0||wx>=R.w||wy>=R.h) return;
   if(editing && still){ editAt(wx,wy,18*dpr/k); return; }
+  if(S.scene==='round'){
+    const r=houghRound(lastImg.data,lastImg.width,lastImg.height,{probe:{x:wx*lastImg.width/R.w,y:wy*lastImg.height/R.h}});
+    if(!r){ toast('No encontré una forma redonda ahí: toca el centro de una'); return; }
+    S.roundR=r*R.w/lastImg.width/Math.min(R.w,R.h); saveCfg(); syncUI(); resetEdits(); reprocessStill();
+    toast('Tamaño aprendido ✓ cuento las de ese tamaño'); return;
+  }
   if(S.det!=='color') return;
   const c=sampleColor(lastImg.data,lastImg.width,lastImg.height,wx,wy,3);
   S.pick=rgb2hsv(...c); S.refFrac=null; saveCfg(); syncUI(); reprocessStill();
@@ -1406,7 +1742,7 @@ function saveRecord(){
     : S.mode==='image'&&R.colors&&R.colors.length>1 ? R.colors.map(c=>`${c.name} ${c.n}`).join(', ') : '';
   const nR=(R.removed||[]).reduce((a,b)=>a+(b.est||1),0), nA=(R.adds||[]).length;
   const fix=still0&&(nA||nR) ? `auto ${R.auto+nR}${nA?' +'+nA:''}${nR?' −'+nR:''}` : '';
-  H.unshift({t:Date.now(),label:cap(countLabel(2)),emoji:P.emoji,mode:(S.mode==='line'?'Cruce de línea':'Imagen')+(S.scene==='ai'?' · IA':S.scene==='paint'?' · pintura':''),count:target,colors,fix,thumb:tc.toDataURL('image/jpeg',.6)});
+  H.unshift({t:Date.now(),label:cap(countLabel(2)),emoji:P.emoji,mode:(S.mode==='line'?'Cruce de línea':'Imagen')+(S.scene==='ai'?' · IA':S.scene==='paint'?' · pintura':S.scene==='round'?' · redondos':''),count:target,colors,fix,thumb:tc.toDataURL('image/jpeg',.6)});
   if(H.length>60) H.length=60;
   save('contavision_hist',H); renderHist(); toast(`Guardado: ${target} ${countLabel(target)}`);
 }
@@ -1438,7 +1774,8 @@ function bindRange(id,key){
   $(id).addEventListener('input',e=>{ S[key]=+e.target.value; saveCfg(); syncUI(); reprocessStill(); });
 }
 function syncUI(){
-  document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'&&S.scene!=='ai'?' d-color':''}`;
+  document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'&&(S.scene==='real'||S.scene==='paint')?' d-color':''}`;
+  $('#vRoundR').textContent=S.roundR?'aprendido (toca otra para cambiarlo)':'automático (toca una para enseñármelo)';
   $('#aiThr').value=S.aiThr; $('#vAiThr').textContent=S.aiThr+'%'; $('#aiTiles').checked=S.aiTiles;
   for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir']])
     $$(id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===S[key]));
@@ -1459,7 +1796,7 @@ function buildChips(){
   const box=$('#chips');
   for(const [k,p] of Object.entries(PRESETS)){
     const c=document.createElement('button'); c.className='chip'; c.dataset.k=k; c.textContent=`${p.emoji} ${p.name}`;
-    c.onclick=()=>{ S.preset=k; if(p.det) S.det=p.det; S.scene=p.scene||'real'; S.aiOnly=null; if(p.pick) S.pick={...p.pick}; S.refFrac=null;
+    c.onclick=()=>{ S.preset=k; if(p.det) S.det=p.det; S.scene=p.scene||'real'; S.aiOnly=null; if(p.pick) S.pick={...p.pick}; S.refFrac=null; S.roundR=null;
       saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); if(S.scene==='ai') loadAI(); };
     box.appendChild(c);
   }
@@ -1479,7 +1816,8 @@ $('#hint').addEventListener('click',e=>{ const b=e.target.closest('[data-fix]');
   const f=b.dataset.fix;
   if(f==='paint'){ S.scene='paint'; saveCfg(); syncUI(); reprocessStill(); toast('🎨 Modo pintura o dibujo'); }
   else if(f==='ai'){ S.scene='ai'; if(PRESETS[S.preset].scene!=='ai') S.preset='objetos'; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); loadAI(); reprocessStill(); }
-  else if(f==='real'){ S.scene='real'; if(PRESETS[S.preset].scene==='ai') S.preset='piedras'; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
+  else if(f==='round'){ S.scene='round'; S.preset='pelotas'; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
+  else if(f==='real'){ S.scene='real'; if(PRESETS[S.preset].scene==='ai'||PRESETS[S.preset].scene==='round') S.preset='piedras'; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
   else if(f==='all'){ S.aiOnly=null; if(PRESETS[S.preset].only) S.preset='objetos'; saveCfg(); syncUI(); liveHist=[]; reprocessStill(); }
   else if(f==='retry'){ AI.st='off'; loadAI(); } });
 $('#colors').addEventListener('click',e=>{ const b=e.target.closest('[data-type]'); if(!b) return;
@@ -1495,10 +1833,10 @@ $('#bImg').onclick=exportImage;
 $('#bFreeze').onclick=freeze;
 $('#bTorch').onclick=toggleTorch;
 bindSeg('#segMode','mode',()=>{ resetLine(); liveHist=[]; syncSourceUI(); reprocessStill(); });
+$('#segScene').addEventListener('click',()=>setTimeout(()=>{ resetLine(); syncVideoMode(); },0));
 bindSeg('#segScene','scene',()=>{
   const ps=PRESETS[S.preset].scene||'real';
-  if(S.scene==='ai' && ps!=='ai') S.preset='objetos';
-  else if(S.scene!=='ai' && ps==='ai') S.preset= S.scene==='paint'?'figuras':'piedras';
+  if(S.scene!==ps && [S.scene,ps].some(v=>v==='ai'||v==='round')) S.preset={ai:'objetos',round:'pelotas',paint:'figuras',real:'piedras'}[S.scene];
   S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(S.scene==='ai') loadAI(); reprocessStill(); });
 bindRange('#aiThr','aiThr');
 $('#aiTiles').onchange=e=>{ S.aiTiles=e.target.checked; saveCfg(); reprocessStill(); };
@@ -1508,6 +1846,8 @@ bindSeg('#segDir','dir',resetLine);
 bindRange('#sens','sens'); bindRange('#tol','tol'); bindRange('#minA','minV'); bindRange('#clean','clean'); bindRange('#border','border'); bindRange('#linePos','linePos');
 $('#split').onchange=e=>{ S.split=e.target.checked; saveCfg(); reprocessStill(); };
 $('#bReset').onclick=()=>{ resetLine(); toast('Conteo reiniciado'); };
+$('#bRoundAuto').onclick=()=>{ S.roundR=null; saveCfg(); syncUI(); resetEdits(); reprocessStill(); toast('Tamaño automático'); };
+$('#bResetT').onclick=()=>{ resetLine(); liveHist=[]; updateSummary(true); toast('Total reiniciado'); };
 $('#bCal').onclick=()=>{
   const n=+$('#realN').value;
   if(!R||!R.valid.length){ toast('No hay objetos detectados para calibrar'); return; }
