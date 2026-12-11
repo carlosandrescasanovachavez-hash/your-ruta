@@ -3,10 +3,13 @@
    - La librería de la IA (versión fija en cdn.jsdelivr.net): se guarda la primera vez y se usa siempre.
    - El modelo de la IA lo guarda la propia librería (caché "transformers-cache"). */
 const APP = 'cv-app-1', LIB = 'cv-lib-1';
-const CORE = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
+const CORE = ['index.html', 'manifest.json'];
+const EXTRA = ['icon-192.png', 'icon-512.png', 'icon-maskable.png'];   // si el servidor los redirige y fallan, no importa
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP)
+    .then(c => c.addAll(CORE).then(() => Promise.all(EXTRA.map(f => c.add(f).catch(() => {})))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
