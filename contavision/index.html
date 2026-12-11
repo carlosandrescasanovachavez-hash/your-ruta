@@ -223,6 +223,8 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       </div>
       <div class="note" data-only="ai">Reconoce 80 tipos de objetos comunes (personas, animales, vehículos, sillas, mesas, botellas, tazas, frutas, celulares…). Toca un tipo en el resumen para contar <b>solo ese</b>. No reconoce piedras, semillas ni piezas: para eso usa <b>📄 Fondo liso</b>. Para un montón de pelotas, frutas o monedas usa <b>⚪ Redondos</b>.</div>
       <div class="note" data-only="real">Para objetos sobre una hoja blanca o un fondo liso (piedras, semillas, piezas), con luz de lado.</div>
+      <div class="note" id="fishTip" hidden>🐟 <b>Para alevines:</b> bandeja blanca con poca agua, foto desde arriba y bien de frente, luz pareja sin reflejos. Mientras más separados, más exacto.
+        <b>Toca un alevín que esté solo</b> para enseñarme su tamaño; así estimo cuántos hay en cada grupo encimado. Para máxima precisión, cuenta a mano los de una foto, escribe el número y toca <b>🎯 Calibrar</b> (más abajo).</div>
       <div class="note" data-only="round">Para pelotas, frutas, monedas o tapas <b>amontonadas</b>, aunque se toquen y el fondo sea desordenado: busca formas redondas de un mismo tamaño. <b>Toca una</b> en la imagen para enseñarme su tamaño.</div>
       <div class="ctl" data-only="round">
         <label>Tamaño del objeto <em id="vRoundR"></em></label>
@@ -371,14 +373,15 @@ const PRESETS = {
   personas: {name:'Personas',  emoji:'🧍', scene:'ai', only:['person']},
   vehiculos:{name:'Vehículos', emoji:'🚗', scene:'ai', only:['car','truck','bus','motorcycle','bicycle']},
   pelotas:  {name:'Pelotas',   emoji:'⚽', scene:'round'},
+  alevines: {name:'Alevines',  emoji:'🐟', scene:'real', det:'auto', fish:true},
   piedras:  {name:'Piedras',   emoji:'🪨', scene:'real', det:'auto'},
   manzanas: {name:'Manzanas',  emoji:'🍎', scene:'real', det:'color', pick:{h:2,s:.7,v:.7}},
   cerezas:  {name:'Cerezas',   emoji:'🍒', scene:'real', det:'color', pick:{h:352,s:.75,v:.45}},
-  salmones: {name:'Salmones',  emoji:'🐟', scene:'real', det:'dark'},
+  salmones: {name:'Salmones',  emoji:'🐠', scene:'real', det:'dark'},
   figuras:  {name:'Figuras',   emoji:'🎨', scene:'paint', det:'auto'}
 };
 const DEF = {cfgv:2, preset:'objetos', mode:'image', scene:'ai', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
-  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null};
+  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null, fishK:null};
 const saved0 = load('contavision_cfg', {});
 if(saved0.cfgv!==2 && saved0.cfgv!==3 && saved0.cfgv!==4){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
 if(saved0.cfgv!==4) delete saved0.aiThr;                                                 // exigencia normal 60%
@@ -909,17 +912,20 @@ function analyze(img, useEdits){
     if(on<roiA*0.0005) info.lowContrast=true;
   }
 
+  const fish=!!PRESETS[S.preset].fish && S.scene==='real';
+  if(fish) info.fish=true;
   let m=mask;
-  const k=S.clean*scale;
+  const k= fish ? Math.min(1,S.clean) : S.clean*scale;   // los alevines son delgados: limpieza mínima para no borrarlos
   if(k>0){ m=morph(m,w,h,k,true); m=morph(m,w,h,k,false); }
+  if(fish && scale>1){ m=morph(m,w,h,1,false); m=morph(m,w,h,1,true); }   // une cabeza y cola que quedaron separadas
   const L=labelBlobs(m,w,h);
-  const minA=Math.max(3, minFrac()*N), maxA=0.35*roiA;
+  const minA= fish ? Math.max(4,N*2e-5) : Math.max(3, minFrac()*N), maxA=0.35*roiA;
   const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
   // descarta "polvo": manchas mucho más chicas que el objeto típico
   const ref0=S.refFrac? S.refFrac*N : median(valid.map(b=>b.area));
   for(let i=valid.length-1;i>=0;i--) if(valid[i].area<DUST*ref0) valid.splice(i,1);
   let flat=[];
-  if(S.mode==='image' && S.flat && S.scene!=='paint' && valid.length){
+  if(S.mode==='image' && S.flat && S.scene!=='paint' && !fish && valid.length){
     let dk=info.dk; if(!dk){ const tmp={}; bgScore(d,w,h,tmp,true); dk=tmp.dk; }
     for(const b of valid) b.sh=shadowScore(L.lab,w,h,dk,b);
     const shs=valid.map(b=>b.sh).sort((a,c)=>a-c), q75=shs[Math.floor((shs.length-1)*0.75)];
@@ -948,13 +954,39 @@ function analyze(img, useEdits){
 
   let ref, calibrated=false;
   if(S.refFrac){ ref=S.refFrac*N; calibrated=true; } else ref=median(valid.map(b=>b.area))||1;
+  // alevines: la parte más oscura de cada uno (los ojos) casi no se tapa en un grupo encimado → segunda estimación
+  let dk=null, refDk=0;
+  if(fish && valid.length>=3){
+    const need=new Uint8Array(L.n+1); for(const b of valid) need[b.id]=1;
+    const lab=L.lab, hf=new Uint32Array(256), hb=new Uint32Array(256); let nf=0, nb=0;
+    for(let i=0,j=0;i<N;i++,j+=4){ const Y=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8; if(need[lab[i]]){ hf[Y]++; nf++; } else if(!lab[i]){ hb[Y]++; nb++; } }
+    const pct=(h,n,q)=>{ let a=0; for(let v=0;v<256;v++){ a+=h[v]; if(a>=n*q) return v; } return 255; };
+    const Te=pct(hf,nf,.08), bgY=pct(hb,nb,.5);
+    if(Te<=bgY*.45){
+      dk=new Float64Array(L.n+1);
+      for(let i=0,j=0;i<N;i++,j+=4) if(need[lab[i]] && ((d[j]*77+d[j+1]*150+d[j+2]*29)>>8)<=Te) dk[lab[i]]++;
+      refDk=median(valid.filter(b=>b.area>ref*.7 && b.area<ref*1.3).map(b=>dk[b.id]).filter(v=>v>0));
+      if(refDk<12) dk=null;   // ojos muy chicos en la foto: no son confiables
+    }
+  }
   let count=0, clusters=0, extra=0, totA=0;
   const single=[];
   const rRef=Math.sqrt(ref/Math.PI);
   for(const b of valid){
     b.rel=b.area/ref;
     b.est=1;
-    if(S.mode==='image' && S.split && b.rel>=1.0){
+    b.lo=b.hi=1;
+    if(fish){
+      // un grupo encimado vale tantos alevines como su superficie / la de uno solo, o como sus ojos / los de uno solo
+      // S.fishK: cuánto se enciman en esta bandeja, aprendido al calibrar con un conteo a mano
+      const c=S.fishK||1, ra=b.rel, re= dk&&refDk&&ra>=1.15 ? dk[b.id]/refDk : 0;
+      b.relE=re;
+      b.est=Math.max(1, ra>=1.45?Math.max(2,Math.round(ra*c)):1, re>=1.6?Math.round(re):1);
+      if(b.est>1){ const unc=S.fishK?1.15:1.35;
+        b.lo=Math.max(2,Math.min(b.est,Math.round(Math.min(ra*c,re||ra*c)/1.15)));
+        b.hi=Math.max(b.est,Math.round(Math.max(ra*c,re)*unc)); }
+    }
+    else if(S.mode==='image' && S.split && b.rel>=1.0){
       b.sol=solidity(L.lab,w,b);
       if(b.sol<SOL_T){
         const pk=peaksInBlob(L.lab,w,b,rRef);
@@ -965,6 +997,7 @@ function analyze(img, useEdits){
     count+=b.est; totA+=b.area;
   }
   const auto=count;
+  const range={lo:valid.reduce((a,b)=>a+(b.est>1?b.lo:1),0)+adds.length, hi:valid.reduce((a,b)=>a+(b.est>1?b.hi:1),0)+adds.length};
   count+=adds.length;
   const mean=single.reduce((a,b)=>a+b,0)/(single.length||1);
   const sd=Math.sqrt(single.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(single.length||1));
@@ -978,7 +1011,7 @@ function analyze(img, useEdits){
 
   // color promedio de cada objeto → desglose por color
   let colors=[];
-  if(S.mode==='image' && (valid.length||adds.length)){
+  if(S.mode==='image' && !fish && (valid.length||adds.length)){
     const n1=L.n+1, need=new Uint8Array(n1), sr=new Float64Array(n1), sg=new Float64Array(n1), sb=new Float64Array(n1), sc=new Uint32Array(n1);
     for(const b of valid) need[b.id]=1;
     const lab=L.lab;
@@ -991,7 +1024,7 @@ function analyze(img, useEdits){
     colors=Object.values(G).map(g=>({name:g.name,n:g.n,css:`rgb(${Math.round(g.r/g.m)},${Math.round(g.g/g.m)},${Math.round(g.b/g.m)})`}))
       .sort((a,c)=>c.n-a.n);
   }
-  return {w,h,lab:L.lab,nLab:L.n,valid,flat,removed,adds,auto,count,clusters,extra,ref,calibrated,info,colors,rRef,
+  return {w,h,lab:L.lab,nLab:L.n,valid,flat,removed,adds,auto,count,clusters,extra,ref,calibrated,info,colors,rRef,range,
           cv: single.length>1 ? sd/mean*100 : 0, cover: totA/roiA*100, roi:{X0,X1,Y0,Y1}};
 }
 
@@ -1358,6 +1391,10 @@ function updateSummary(force){
     hint.innerHTML='⚪ Cambié a <b>Redondos</b>: la IA general no distingue un montón de pelotas o frutas. Si sobra o falta alguna, toca el centro de una o usa ✏️ Corregir. <button class="btn sm" data-fix="ai">🤖 Volver a IA</button>'; }
   else if(R.info.round && S.mode==='image' && !S.roundR && !editing){
     hint.textContent='👆 ¿Sobra o falta alguna? Toca el centro de una para enseñarme el tamaño exacto, o usa ✏️ Corregir.'; }
+  else if(R.info.fish && S.mode==='image' && !S.refFrac && !editing && R.valid.length){
+    hint.textContent='🐟 Toca un alevín que esté solo para enseñarme su tamaño: así cuento bien los que están encimados.'; hint.className='hint warn'; }
+  else if(R.info.fish && S.mode==='image' && R.clusters && !editing){
+    hint.textContent=`🐟 ${R.clusters} grupo${R.clusters>1?'s':''} encimado${R.clusters>1?'s':''} (naranjo, con números como 5–7): estimados por tamaño. Revisa con ✏️ Corregir o sepáralos para más exactitud.`; }
   else if(!R.info.ai && !R.info.round && S.mode==='image' && (R.cover>30 || R.valid.some(b=>b.rel>12))){
     hint.innerHTML='Esto no parece un fondo liso (una pieza, un paisaje…): aquí el conteo por manchas no sirve. <button class="btn sm" data-fix="ai">🤖 Usar IA</button>'; hint.className='hint warn'; }
   else if(S.mode==='image' && R.flat.length && R.flat.length>=R.valid.length*0.5){
@@ -1446,6 +1483,24 @@ function updateSummary(force){
       else if(rel>.1||R.cv>20){c='m';t='Confianza media';}
       conf.className='conf '+c; conf.textContent=t;
       return;
+    }
+    if(R.info.fish){
+      const lo=R.range.lo, hi=R.range.hi, spread=hi-lo;
+      if(!live && spread>0) $('#heroBreak').innerHTML += `${$('#heroBreak').innerHTML?'<br>':''}Rango probable: <b>${lo}–${hi}</b> · lo más probable <b>${R.count}</b>`;
+      $('#colorsT').textContent=''; $('#colors').innerHTML='';
+      setTile(1,R.valid.length-R.clusters,'Sueltos');
+      setTile(2,R.clusters?`${R.clusters} (${R.count-(R.valid.length-R.clusters)-nA})`:'0','Grupos (alevines)');
+      setTile(3,spread?`${lo}–${hi}`:String(R.count),'Rango probable');
+      setTile(4,R.calibrated?'Aprendido':'Automático','Tamaño de uno');
+      const rel=spread/Math.max(1,R.count);
+      let c='a',t='Confianza alta';
+      if(!R.valid.length && !R.adds.length){c='b';t='Sin detección';}
+      else if(R.info.lowContrast){c='b';t='Confianza baja';}
+      else if(rel>.12){c='b';t='Confianza baja';}
+      else if(rel>.03 || (!R.calibrated && R.clusters)){c='m';t='Confianza media';}
+      else if(nA||nR){c='a';t='Revisado a mano';}
+      conf.className='conf '+c; conf.textContent=t;
+      drawHisto(); return;
     }
     // desglose por color
     const cs=R.colors||[];
@@ -1692,6 +1747,14 @@ view.addEventListener('click',e=>{
   const k=T.dw/R.w, wx=Math.round((px-T.ox)/k), wy=Math.round((py-T.oy)/k);
   if(wx<0||wy<0||wx>=R.w||wy>=R.h) return;
   if(editing && still){ editAt(wx,wy,18*dpr/k); return; }
+  if(S.scene==='real' && PRESETS[S.preset].fish && S.mode==='image'){
+    const hit=labAt(wx,wy,Math.max(2,Math.round(10*dpr/k))), b=hit&&R.valid.find(v=>v.id===hit.id);
+    if(!b){ toast('Toca justo encima de un alevín'); return; }
+    // tamaño de uno: mediana de las manchas parecidas a la tocada (más estable que una sola)
+    const sim=R.valid.filter(v=>v.area>b.area*.75 && v.area<b.area*1.3).map(v=>v.area), a=sim.length>=3?median(sim):b.area;
+    S.refFrac=a/(R.w*R.h); saveCfg(); syncUI(); resetEdits(); reprocessStill();
+    toast(`Tamaño de un alevín aprendido ✓ (de ${sim.length>=3?sim.length+' parecidos':'el que tocaste'})`); return;
+  }
   if(S.scene==='round'){
     const r=houghRound(lastImg.data,lastImg.width,lastImg.height,{probe:{x:wx*lastImg.width/R.w,y:wy*lastImg.height/R.h}});
     if(!r){ toast('No encontré una forma redonda ahí: toca el centro de una'); return; }
@@ -1806,6 +1869,7 @@ function bindRange(id,key){
 }
 function syncUI(){
   document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'&&(S.scene==='real'||S.scene==='paint')?' d-color':''}`;
+  $('#fishTip').hidden=!(PRESETS[S.preset].fish && S.scene==='real');
   $('#vRoundR').textContent=S.roundR?'aprendido (toca otra para cambiarlo)':'automático (toca una para enseñármelo)';
   $('#aiThr').value=S.aiThr; $('#vAiThr').textContent=S.aiThr+'%'; $('#aiTiles').checked=S.aiTiles;
   for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir']])
@@ -1819,7 +1883,7 @@ function syncUI(){
   $('#linePos').value=S.linePos; $('#vLine').textContent=S.linePos+'%';
   $('#split').checked=S.split; $('#flat').checked=S.flat;
   $('#swatch').style.background=S.pick?`hsl(${S.pick.h} ${Math.round(S.pick.s*100)}% ${Math.round(25+S.pick.v*35)}%)`:'transparent';
-  $('#calNote').textContent=S.refFrac?'✅ Calibrado: la app usa el tamaño aprendido de un objeto. Recalibra si cambias la distancia de la cámara.':'Cuenta a mano una muestra, escribe el número real y toca Calibrar: la app aprende el tamaño de un objeto y separa mejor los cúmulos.';
+  $('#calNote').textContent=S.fishK?`✅ Calibrado para alevines: los grupos encimados valen ×${S.fishK.toFixed(2)}. Recalibra si cambias de bandeja, de cámara o de tamaño de alevín.`:S.refFrac?'✅ Calibrado: la app usa el tamaño aprendido de un objeto. Recalibra si cambias la distancia de la cámara.':'Cuenta a mano una muestra, escribe el número real y toca Calibrar: la app aprende el tamaño de un objeto y separa mejor los cúmulos.';
   $('#heroEmoji').textContent=PRESETS[S.preset].emoji;
   $('#empty .big-ico').textContent=PRESETS[S.preset].emoji;
 }
@@ -1884,11 +1948,20 @@ $('#bCal').onclick=()=>{
   const n=+$('#realN').value;
   if(!R||!R.valid.length){ toast('No hay objetos detectados para calibrar'); return; }
   if(!(n>0)){ toast('Escribe cuántos objetos hay realmente'); return; }
+  if(R.info.fish){
+    // alevines: los sueltos valen 1; se aprende cuánto se enciman los grupos (multiplicador de los grupos)
+    const ns=R.valid.filter(b=>b.rel<1.45).length, sr=R.valid.filter(b=>b.rel>=1.45).reduce((a,b)=>a+b.rel,0);
+    if(!S.refFrac) S.refFrac=R.ref/(R.w*R.h);
+    if(sr>0 && n>ns){ S.fishK=Math.max(.8,Math.min(2.5,(n-ns)/sr)); saveCfg(); syncUI(); reprocessStill();
+      toast(`Calibrado ✓ los grupos encimados valen ×${S.fishK.toFixed(2)} lo que su tamaño`); }
+    else toast(n<=ns?`Veo ${ns} alevines sueltos: el número real no puede ser menor`:'No hay grupos encimados que calibrar: el conteo ya es directo');
+    return;
+  }
   const tot=R.valid.reduce((a,b)=>a+b.area,0);
   S.refFrac=tot/n/(R.w*R.h); saveCfg(); syncUI(); reprocessStill();
   toast(`Calibrado con ${n} objetos ✓`);
 };
-$('#bUncal').onclick=()=>{ S.refFrac=null; saveCfg(); syncUI(); reprocessStill(); };
+$('#bUncal').onclick=()=>{ S.refFrac=null; S.fishK=null; saveCfg(); syncUI(); reprocessStill(); };
 $('#bSave').onclick=saveRecord;
 $('#bCsv').onclick=exportCsv;
 $('#bClear').onclick=()=>{ if(confirm('¿Borrar todo el historial?')){ H=[]; save('contavision_hist',H); renderHist(); } };

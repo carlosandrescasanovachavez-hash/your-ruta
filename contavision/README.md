@@ -23,6 +23,12 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
     este modo (con un botón para volver a IA).
   - **📄 Fondo liso**: para piedras, semillas o piezas sobre una hoja blanca; usa la sombra para ignorar
     dibujos y manchas. Si la imagen no tiene un fondo liso, la app lo avisa y ofrece pasar a IA.
+    - **🐟 Alevines**: para alevines en una bandeja blanca con poca agua (no exige sombra). Detecta cuerpos
+      delgados y transparentes; los grupos encimados se estiman por superficie y por la cantidad de ojos
+      (que casi no se tapan) y se muestran en naranjo con números como `5–7`, más un **rango probable**.
+      **Toca un alevín suelto** para enseñarle el tamaño de uno. Para más precisión, cuenta a mano los de
+      una foto y usa **🎯 Calibrar**: la app aprende cuánto se enciman en tu bandeja y lo aplica a las fotos
+      siguientes. También sirve con **Cruce de línea** para alevines que pasan por un canal.
   - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
 - **Formato de conteo**:
   - números en orden de lectura (filas de arriba a abajo, de izquierda a derecha); un cúmulo muestra
