@@ -16,6 +16,13 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
       Si el número casi no cambia, la confianza es alta; si cambia mucho, es baja y se muestra el rango
       (por ejemplo *18–21 · lo más probable 20*).
     - **Exigencia de la IA** (60 % por defecto): más alta cuenta solo lo seguro; más baja cuenta más.
+    - **Peces con IA** (🐠 Salmones o 🐟 Alevines + 🤖 IA): la IA general no conoce peces y a cada uno le
+      pone el nombre de lo más parecido que sabe (persona, pájaro, tabla de surf…). En este modo se ignora
+      ese nombre: todo lo que encuentra es un **pez**, con punto y número, sin contarlo dos veces aunque le
+      dé dos nombres y sin contar cuadros grandes que encierran a varios peces. Usa una exigencia más baja
+      (20 %) y busca también en recortes. Si con *Objetos* la foto parece de peces, la app lo avisa y ofrece
+      *Contarlos como peces*. Para la cuenta más exacta de peces sigue siendo mejor **📄 Fondo liso**
+      (por tono y forma): en la foto de prueba de la piscina, IA 17 + 6 dudosos; Fondo liso 21 de 21.
   - **⚪ Redondos · montón**: para pelotas, frutas, monedas o tapas amontonadas, aunque se toquen y el
     fondo sea desordenado. Busca formas circulares de un mismo tamaño (sin IA, funciona sin internet).
     **Toca una** para enseñarle el tamaño exacto; *↺ Tamaño automático* vuelve a calcularlo solo.
@@ -69,6 +76,14 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
     Un video de la galería se analiza paso a paso (cada 0,3 s), así no se salta nada aunque el teléfono sea
     lento; al terminar avisa el total.
 - **Historial** con miniatura, desglose por color y correcciones; exportación a CSV.
+  - **📍 Lugar** (estanque, jaula, bandeja, lote…): se escribe una vez y queda para los conteos siguientes;
+    va en el historial y en el CSV, con sugerencias de los lugares ya usados.
+  - **📤 Compartir** (en el teléfono): envía el CSV y un resumen por WhatsApp, correo, Drive…
+- **En terreno, sin señal**: la app se guarda en el teléfono (service worker `sw.js`) la primera vez que
+  se abre con señal; después el mismo link abre y cuenta sin internet (fotos, video, peces, piedras,
+  pelotas, pinturas). La 🤖 IA se baja una vez con señal (botón *Preparar la IA para usarla sin señal*) y
+  luego también funciona sin internet. **📲 Instalar** la deja como app en la pantalla de inicio (en
+  iPhone: Compartir → Agregar a inicio).
 
 ## Uso
 

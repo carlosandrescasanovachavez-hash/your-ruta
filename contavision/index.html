@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#041625">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>ContaVisión · Contador por cámara</title>
 <style>
 :root{
@@ -148,6 +153,12 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
 .cttl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
 .cttl:empty{display:none}
 
+/* lugar */
+.place{margin:0 0 10px}
+.place input{width:100%;font:inherit;font-size:15px;color:#fff;background:rgba(255,255,255,.07);border:1px solid var(--brd);border-radius:12px;padding:10px 12px}
+.place input::placeholder{color:var(--mut)}
+#bInstall{margin-left:6px}
+.hitem .pl{color:#9fd8ef}
 /* historial */
 .hist{display:grid;gap:8px;max-height:320px;overflow:auto}
 .hitem{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border-radius:12px;padding:6px}
@@ -171,6 +182,7 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
   </div>
   <div><h1>ContaVisión</h1><p>Contador de objetos por cámara o foto</p></div>
   <div class="pill" id="pill"><i></i><span>Sin imagen</span></div>
+  <button class="btn sm" id="bInstall" hidden>📲 Instalar</button>
 </header>
 
 <main>
@@ -238,6 +250,7 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
         <div class="note">Más alta: cuenta solo lo que está segura (puede faltar alguno). Más baja: cuenta más (puede sobrar alguno). Lo normal es 60%.</div>
       </div>
       <div class="toggle" data-only="ai"><span>🔎 Buscar objetos pequeños en fotos (más lento, puede confundirse más)</span><input type="checkbox" id="aiTiles"></div>
+      <div class="note" id="aiFishTip" hidden>🐠 <b>Peces con IA:</b> la IA general no conoce peces (a uno le puede decir persona, pájaro o tabla de surf). Aquí ignoro ese nombre: todo lo que encuentra es un pez, no lo cuento dos veces aunque le dé dos nombres, y siempre busco también en recortes. Para la cuenta más exacta usa <b>📄 Fondo liso</b>, que separa los peces por su tono y su forma.</div>
       <div class="note" data-only="paint">Cuenta figuras pintadas, dibujadas, impresas o en una pantalla: no exige sombra. Si el fondo tiene muchos colores, usa <b>Por color</b> y toca una de las figuras.</div>
     </div>
 
@@ -250,14 +263,14 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <div class="note" data-only="line">Cuenta cada objeto que cruza la línea en el video (en vivo o un video de la galería). Pensado para pasar piedras (o peces) por un canal frente a la cámara fija.</div>
     </div>
 
-    <div class="ctl" data-hide="ai">
+    <div class="ctl">
       <h2 style="margin-top:6px">Marcas en la foto</h2>
       <div class="seg" id="segMarks">
         <button data-v="auto" class="on">Auto</button>
         <button data-v="dot">🟢 Punto y número</button>
-        <button data-v="circle">⭕ Círculos</button>
+        <button data-v="circle">⭕ Contorno</button>
       </div>
-      <div class="note">Auto: en peces, un punto en la cabeza de cada uno con su número (también dentro de los grupos encimados); en lo demás, círculos.</div>
+      <div class="note">Auto: en peces, un punto en la cabeza de cada uno con su número (también dentro de los grupos encimados); en lo demás, el contorno (con la IA, un cuadro con el nombre). <b>Punto y número</b> deja la foto más limpia: sin nombres.</div>
     </div>
 
     <div class="ctl" data-hide="ai round">
@@ -349,6 +362,10 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <canvas id="histo"></canvas>
       <small>Distribución de tamaños (1× = tamaño de un objeto). Ámbar = cúmulos.</small>
     </div>
+    <div class="place">
+      <input id="place" list="placeList" maxlength="40" placeholder="📍 Lugar: estanque, jaula, bandeja…" autocomplete="off" enterkeyhint="done">
+      <datalist id="placeList"></datalist>
+    </div>
     <div class="row">
       <button class="btn ok" id="bSave">💾 Guardar conteo</button>
       <button class="btn" id="bResetT" hidden>↺ Reiniciar total</button>
@@ -362,7 +379,16 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
     <div class="hist" id="hist"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn sm" id="bCsv">⬇️ Exportar CSV</button>
+      <button class="btn sm" id="bShare" hidden>📤 Compartir</button>
       <button class="btn sm ghost" id="bClear">🗑️ Borrar</button>
+    </div>
+    <div class="field" id="field">
+      <h2 style="margin-top:14px">📶 En terreno (sin señal)</h2>
+      <div class="note" id="offNote">Abre la app una vez con señal y quedará guardada en el teléfono.</div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sm" id="bPrepAI">🤖 Preparar la IA para usarla sin señal</button>
+      </div>
+      <div class="note" id="iosTip" hidden>En iPhone: toca <b>Compartir</b> (□↑) y luego <b>Agregar a inicio</b> para tenerla como app.</div>
     </div>
   </section>
  </div>
@@ -393,7 +419,7 @@ const PRESETS = {
   figuras:  {name:'Figuras',   emoji:'🎨', scene:'paint', det:'auto'}
 };
 const DEF = {cfgv:2, preset:'objetos', mode:'image', scene:'ai', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
-  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null, fishK:null, fishEl:null, marks:'auto'};
+  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiThrF:20, aiOnly:null, aiTiles:false, roundR:null, fishK:null, fishEl:null, marks:'auto'};
 const saved0 = load('contavision_cfg', {});
 if(saved0.cfgv!==2 && saved0.cfgv!==3 && saved0.cfgv!==4){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
 if(saved0.cfgv!==4) delete saved0.aiThr;                                                 // exigencia normal 60%
@@ -682,7 +708,7 @@ const COCO_ES={person:'persona',bicycle:'bicicleta',car:'auto',motorcycle:'moto'
 const PL_IRR={avión:'aviones',camión:'camiones',volantín:'volantines',sándwich:'sándwiches',bus:'buses',esquís:'esquís',tijeras:'tijeras',
   WC:'WC',mouse:'mouse',paraguas:'paraguas',microondas:'microondas',snowboard:'snowboards',frisbee:'frisbees',skate:'skates',notebook:'notebooks',
   'control remoto':'controles remotos','señal pare':'señales pare'};
-const esName=l=>COCO_ES[l]||l;
+const esName=l=>l==='fish'?'pez':COCO_ES[l]||l;
 function pl(s,n){
   if(n===1) return s;
   if(PL_IRR[s]) return PL_IRR[s];
@@ -700,7 +726,7 @@ function loadAI(){
     AI.worker=wk;
     wk.onmessage=e=>{ const m=e.data;
       if(m.type==='progress'){ AI.prog=m.v; updateSummary(true); }
-      else if(m.type==='ready'){ AI.st='ready'; toast('🤖 IA lista'); updateSummary(true); reprocessStill(); }
+      else if(m.type==='ready'){ AI.st='ready'; try{ localStorage.setItem('contavision_ai_ok','1'); }catch(e){} toast('🤖 IA lista'); updateSummary(true); reprocessStill(); if(typeof fieldNote==='function') fieldNote(); }
       else if(m.type==='error') aiFail(m.err);
       else if(m.type==='result'){ if(m.err) console.error('IA:',m.err); const r=AI.pend.get(m.id); if(r){ AI.pend.delete(m.id); r(m.dets); } }
     };
@@ -712,7 +738,8 @@ function aiFail(msg){
   console.error('IA:',msg); AI.st='error'; AI.busy=false; AI.busyStill=false;
   if(AI.worker){ AI.worker.terminate(); AI.worker=null; }
   for(const r of AI.pend.values()) r([]); AI.pend.clear();
-  toast('No se pudo cargar la IA. Revisa tu conexión a internet e intenta de nuevo.'); updateSummary(true);
+  toast(navigator.onLine||localStorage.getItem('contavision_ai_ok') ? 'No se pudo cargar la IA. Revisa tu conexión a internet e intenta de nuevo.'
+    : 'La IA necesita bajarse una vez con señal. Sin señal puedes usar 📄 Fondo liso, ⚪ Redondos o 🎨 Pintura.'); updateSummary(true);
 }
 function aiDetectImg(img){   // ImageData → Promise<[{label,score,x,y,w,h}]>
   const n=img.width*img.height, rgb=new Uint8ClampedArray(n*3), d=img.data;
@@ -756,8 +783,24 @@ async function aiDetectAll(img,tiles){
 }
 const inBox=(b,x,y)=>x>=b.box.x&&x<=b.box.x+b.box.w&&y>=b.box.y&&y<=b.box.y+b.box.h;
 function boxAt(list,x,y){ let best=null; for(const b of list) if(inBox(b,x,y)&&(!best||b.area<best.area)) best=b; return best; }
+/* Peces con la IA: la IA general aprendió 80 cosas comunes y ningún pez, así que a cada pez le pone el nombre de lo más
+   parecido que conoce (persona, pájaro, tabla de surf…). En modo peces se ignora ese nombre: todo lo que encuentra es un pez,
+   y se quitan los cuadros repetidos aunque tengan nombres distintos y los cuadros grandes que encierran a varios peces. */
+const aiFish=()=>S.scene==='ai' && !!PRESETS[S.preset].fish;
+const aiThrKey=()=>aiFish()?'aiThrF':'aiThr';
+const aiTilesOn=()=>S.aiTiles || aiFish();
+function fishDets(dets){
+  const L=dets.map(d=>({...d,orig:d.label,label:'fish'})).sort((a,b)=>b.score-a.score), keep=[];
+  const ov=(A,B)=>{ const ix=Math.max(0,Math.min(A.x+A.w,B.x+B.w)-Math.max(A.x,B.x)), iy=Math.max(0,Math.min(A.y+A.h,B.y+B.h)-Math.max(A.y,B.y)), I=ix*iy;
+    return {iou:I/(A.w*A.h+B.w*B.h-I), imin:I/Math.min(A.w*A.h,B.w*B.h)}; };
+  for(const d of L) if(keep.every(k=>{ const o=ov(k,d); return o.iou<=.45 && o.imin<=.75; })) keep.push(d);
+  // un cuadro que encierra el centro de 2 o más peces más chicos es un grupo visto como "un objeto": se cuentan los de adentro
+  return keep.filter(b=>{ const ins=keep.filter(o=>o!==b && o.w*o.h<.6*b.w*b.h && o.x+o.w/2>b.x && o.x+o.w/2<b.x+b.w && o.y+o.h/2>b.y && o.y+o.h/2<b.y+b.h);
+    return ins.length<2; });
+}
 function analyzeAI(dets,w,h,useEdits){
-  const thr=S.aiThr/100, only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
+  if(aiFish()) dets=fishDets(dets);
+  const thr=S[aiThrKey()]/100, only=aiFish()?null:S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
   const want=b=>!only||only.includes(b.label);
   const raw=dets.map((d,i)=>({id:i+1,cx:d.x+d.w/2,cy:d.y+d.h/2,area:d.w*d.h,est:1,box:d,label:d.label,es:esName(d.label),score:d.score}));
   const all=raw.filter(b=>b.score>=thr);
@@ -795,7 +838,7 @@ function analyzeAI(dets,w,h,useEdits){
     ref:1,calibrated:false,info:{ai:true},colors:[],types,avg,range,rRef,cv:0,cover:0,roi:{X0:0,X1:w,Y0:0,Y1:h}};
 }
 function countLabel(n){
-  if(S.scene==='ai' && S.aiOnly) return pl(esName(S.aiOnly),n);
+  if(S.scene==='ai' && S.aiOnly && !aiFish()) return pl(esName(S.aiOnly),n);
   return PRESETS[S.preset].name.toLowerCase();
 }
 
@@ -1319,8 +1362,17 @@ function roundGuess(){
     updateSummary(true);
   },80);
 }
+/* ¿Peces vistos con la IA general? Cuadros alargados, poca seguridad y nombres de cosas que no están (persona acostada, tabla de surf…) */
+const FISHY_LBL=['person','bird','cat','dog','bear','horse','skis','snowboard','surfboard','skateboard','train','boat','airplane','knife','banana','hot dog','carrot','spoon','remote','cell phone','tie','baseball bat'];
+function fishLike(){
+  if(!R||!R.info.ai||aiFish()||PRESETS[S.preset].only||S.aiOnly||S.mode!=='image') return false;
+  const v=R.valid.concat(R.maybe||[]); if(v.length<5) return false;
+  const el=v.filter(b=>Math.max(b.box.w,b.box.h)>=2.2*Math.min(b.box.w,b.box.h)).length/v.length;
+  const avg=v.reduce((a,b)=>a+b.score,0)/v.length, odd=v.filter(b=>FISHY_LBL.includes(b.label)).length/v.length;
+  return el>=.55 && avg<.55 && odd>=.5;
+}
 function roundSuggest(){
-  if(!R||!R.info.ai||!still||RG.key!==still.el||!RG.ok||S.mode!=='image') return 0;
+  if(!R||!R.info.ai||aiFish()||!still||RG.key!==still.el||!RG.ok||S.mode!=='image') return 0;
   const all=R.valid.concat(R.others), persons=all.filter(b=>b.label==='person').length;
   return persons<=2 && all.length<RG.n*.6 ? RG.n : 0;
 }
@@ -1331,7 +1383,7 @@ function resetAT(){ AT.tracks=[]; AT.total=0; AT.by={}; AT.next=1; }
 function aiTrack(R){
   const dets=R.valid.concat(R.others), low=R.low||[], W=R.w, H=R.h, vert=S.lineOri==='v', L=(vert?W:H)*S.linePos/100;
   const side=(x,y)=>Math.sign((vert?x:y)-L)||1;
-  const only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null), wanted=l=>!only||only.includes(l);
+  const only=aiFish()?null:S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null), wanted=l=>!only||only.includes(l);
   const grp=l=>(l==='car'||l==='truck'||l==='bus')?'veh':l;   // auto/camioneta/bus se confunden entre cuadros
   for(const t of AT.tracks){ t.px=t.cx+t.vx; t.py=t.cy+t.vy; t.ok=false; }
   const usedD=new Set(), usedL=new Set();
@@ -1371,21 +1423,21 @@ function aiTrack(R){
   AT.tracks=AT.tracks.filter(t=>t.ok || ++t.miss<=(t.counted?10:3));
 }
 function atTotal(){   // total de distintos, solo de los tipos que se están contando
-  const only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
+  const only=aiFish()?null:S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
   return Object.entries(AT.by).reduce((a,[k,v])=>a+(!only||only.includes(k)?v:0),0);
 }
 let aiQ=null;
 async function processAI(img,isStill){
   if(AI.st!=='ready'){ if(AI.st==='off') loadAI(); if(isStill) R=null; updateSummary(); return; }
   const myStill=isStill?still:null;
-  if(isStill && AI.cache && AI.cache.key===still.el && AI.cache.tiles===S.aiTiles){   // misma foto: no se vuelve a analizar
+  if(isStill && AI.cache && AI.cache.key===still.el && AI.cache.tiles===aiTilesOn()){   // misma foto: no se vuelve a analizar
     R=analyzeAI(AI.cache.raw,img.width,img.height,true); finishFrame(); return;
   }
   if(AI.busy){ if(isStill) aiQ={img,isStill}; return; }
   AI.busy=true; AI.busyStill=isStill; if(isStill){ R=null; updateSummary(true); }
   try{
-    const raw=await aiDetectAll(img, isStill&&S.aiTiles);
-    if(isStill){ if(!still||still!==myStill) return; AI.cache={key:still.el,tiles:S.aiTiles,raw}; }
+    const raw=await aiDetectAll(img, isStill&&aiTilesOn());
+    if(isStill){ if(!still||still!==myStill) return; AI.cache={key:still.el,tiles:aiTilesOn(),raw}; }
     else if(!isLiveSrc()||frozen||S.scene!=='ai') return;
     R=analyzeAI(raw,img.width,img.height,isStill); finishFrame();
   } finally {
@@ -1562,9 +1614,18 @@ function drawAIMarks(c,ox,oy,k,dpr){
   for(const b of R.removed){ box(b); c.stroke(); tag(ox+b.box.x*k,oy+b.box.y*k,'✕ '+b.es,'rgba(60,70,80,.9)'); }
   c.setLineDash([]);
   let n=0;
+  const vid=isLiveSrc() && !frozen;
+  if(marksDot()){   // punto y número, sin nombres
+    const dot=(x,y,col)=>{ c.beginPath(); c.arc(x,y,3.8*dpr,0,Math.PI*2); c.fillStyle=col; c.fill(); c.lineWidth=1.2*dpr; c.strokeStyle='rgba(0,0,0,.75)'; c.stroke(); };
+    const num=(x,y,t)=>{ if(!t) return; c.save(); c.font=`800 ${Math.round(fs*1.05)}px system-ui,sans-serif`; c.lineJoin='round'; c.lineWidth=3*dpr;
+      c.strokeStyle='rgba(0,0,0,.85)'; c.strokeText(t,x+5*dpr,y-6*dpr); c.fillStyle='#ffe95c'; c.fillText(t,x+5*dpr,y-6*dpr); c.restore(); };
+    for(const b of R.valid){ n++; const x=ox+b.cx*k, y=oy+b.cy*k;
+      dot(x,y,b.inc?'#a78bfa':'#3dff7a'); num(x,y, vid ? (b.tnum?'#'+b.tnum:'') : String(n)); }
+    for(const a of R.adds){ n++; const x=ox+a.x*k, y=oy+a.y*k; dot(x,y,'#a78bfa'); num(x,y,'+'+n); }
+    c.restore(); return;
+  }
   for(const b of R.valid){
     n++; c.lineWidth=2.5*dpr; c.strokeStyle=b.inc?'#a78bfa':'#2de2c4'; box(b); c.stroke();
-    const vid=isLiveSrc() && !frozen;
     const t = vid ? (b.tnum ? `#${b.tnum} · ${b.es}` : b.es) : many ? String(n) : `${n} · ${b.es}`;
     tag(ox+b.box.x*k,oy+b.box.y*k,t,b.inc?'rgba(76,29,149,.9)':'rgba(4,70,72,.9)');
   }
@@ -1625,6 +1686,10 @@ function updateSummary(force){
   else if(R.info.ai && S.mode==='image' && !R.valid.length && !R.adds.length){
     hint.innerHTML = R.others.length ? `Veo ${R.others.length} objeto${R.others.length>1?'s':''}, pero ninguno es del tipo elegido. <button class="btn sm" data-fix="all">Contar todo</button>`
       : 'No reconozco objetos aquí. La IA conoce 80 tipos comunes. ¿Un montón de pelotas o frutas? <button class="btn sm" data-fix="round">⚪ Redondos</button> ¿Piedras o semillas? <button class="btn sm" data-fix="real">📄 Fondo liso</button>'; hint.className='hint warn'; }
+  else if(fishLike() && !editing){
+    hint.innerHTML='🐠 ¿Son peces? La IA general no conoce peces y les pone el nombre de lo más parecido que sabe (persona, pájaro, tabla de surf…). <button class="btn sm" data-fix="fishai">🐠 Contarlos como peces</button> <button class="btn sm" data-fix="fishreal">📄 Por tono y forma</button>'; hint.className='hint warn'; }
+  else if(aiFish() && S.mode==='image' && still && !editing && (R.valid.length||R.maybe.length)){
+    hint.innerHTML=`🐠 Cuento como pez todo lo que encuentra la IA, sin sus nombres raros${R.maybe.length?`; ${R.maybe.length} dudoso${R.maybe.length>1?'s':''} (punteado ¿?): si es pez, súmalo con ✏️ Corregir`:''}. Para la cuenta más exacta: <button class="btn sm" data-fix="real">📄 Fondo liso (peces)</button>`; }
   else if(R.info.ai && S.mode==='image' && R.maybe.length && still){
     hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (cuadro punteado ¿?). Si de verdad está${R.maybe.length>1?'n':''}, toca ✏️ Corregir y luego el cuadro para sumarlo.`; }
   else if(R.info.ai && S.mode==='image' && R.maybe.length && !still){
@@ -1686,7 +1751,7 @@ function updateSummary(force){
     setTile(1,R.count,'En pantalla ahora');
     setTile(2,tot,'Distintos (todos los tipos)');
     setTile(3,AT.tracks.length,'En seguimiento');
-    setTile(4,S.aiThr+'%','Exigencia de la IA');
+    setTile(4,S[aiThrKey()]+'%','Exigencia de la IA');
     conf.className='conf m'; conf.textContent= src==='video'&&vidDone ? 'Terminado' : 'Contando…';
   } else {
     const live=isLiveSrc() && !frozen;
@@ -1713,7 +1778,7 @@ function updateSummary(force){
       setTile(1,tot,'Reconocidos (todos)');
       setTile(2,ts.length,'Tipos distintos');
       setTile(3,lo===hi?String(R.count):`${hi}–${lo}`,'Rango probable');
-      setTile(4,S.aiThr+'%','Exigencia de la IA');
+      setTile(4,S[aiThrKey()]+'%','Exigencia de la IA');
       const rel=spread/Math.max(1,R.auto);
       let c='a',t='Confianza alta';
       if(!R.valid.length && !R.adds.length){c='b';t='Sin detección';}
@@ -2095,9 +2160,11 @@ function saveRecord(){
     : S.mode==='image'&&R.colors&&R.colors.length>1 ? R.colors.map(c=>`${c.name} ${c.n}`).join(', ') : '';
   const nR=(R.removed||[]).reduce((a,b)=>a+(b.est||1),0), nA=(R.adds||[]).length;
   const fix=still0&&(nA||nR) ? `auto ${R.auto+nR}${nA?' +'+nA:''}${nR?' −'+nR:''}` : '';
-  H.unshift({t:Date.now(),label:cap(countLabel(2)),emoji:P.emoji,mode:(S.mode==='line'?'Cruce de línea':'Imagen')+(S.scene==='ai'?' · IA':S.scene==='paint'?' · pintura':S.scene==='round'?' · redondos':''),count:target,colors,fix,thumb:tc.toDataURL('image/jpeg',.6)});
+  const place=($('#place').value||'').trim();
+  if(place){ S.place=place; saveCfg(); }
+  H.unshift({t:Date.now(),place,label:cap(countLabel(2)),emoji:P.emoji,mode:(S.mode==='line'?'Cruce de línea':'Imagen')+(S.scene==='ai'?' · IA':S.scene==='paint'?' · pintura':S.scene==='round'?' · redondos':''),count:target,colors,fix,thumb:tc.toDataURL('image/jpeg',.6)});
   if(H.length>60) H.length=60;
-  save('contavision_hist',H); renderHist(); toast(`Guardado: ${target} ${countLabel(target)}`);
+  save('contavision_hist',H); renderHist(); toast(`Guardado: ${target} ${countLabel(target)}${place?' · '+place:''}`);
 }
 function renderHist(){
   const box=$('#hist'); box.innerHTML='';
@@ -2105,17 +2172,34 @@ function renderHist(){
   for(const r of H){
     tot+=r.count;
     const d=new Date(r.t), el=document.createElement('div'); el.className='hitem';
-    el.innerHTML=`<img alt=""><div><div>${r.emoji} ${r.label}</div><small>${d.toLocaleDateString('es-CL')} ${d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})} · ${r.mode}${r.fix?' · '+r.fix:''}</small>${r.colors?`<small>${r.colors}</small>`:''}</div><div class="n">${r.count}</div>`;
+    el.innerHTML=`<img alt=""><div><div>${r.emoji} ${r.label}${r.place?` <span class="pl">· 📍 ${esc(r.place)}</span>`:''}</div><small>${d.toLocaleDateString('es-CL')} ${d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})} · ${r.mode}${r.fix?' · '+r.fix:''}</small>${r.colors?`<small>${r.colors}</small>`:''}</div><div class="n">${r.count}</div>`;
     el.querySelector('img').src=r.thumb||'';
     box.appendChild(el);
   }
   $('#hCount').textContent=`${H.length} registro${H.length===1?'':'s'}`; $('#hTotal').textContent=tot;
+  const places=[...new Set(H.map(r=>r.place).filter(Boolean))];
+  $('#placeList').innerHTML=places.slice(0,20).map(p=>`<option value="${esc(p)}">`).join('');
+  $('#bShare').hidden=!(navigator.canShare && H.length);
+}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function csvBlob(){
+  const q=v=>String(v??'').replace(/[;\n\r]/g,' ');
+  const rows=['fecha;hora;lugar;objeto;modo;conteo;por color;correcciones',...H.map(r=>{const d=new Date(r.t);return [d.toLocaleDateString('es-CL'),d.toLocaleTimeString('es-CL'),r.place,r.label,r.mode,r.count,r.colors,r.fix].map(q).join(';');})];
+  return new Blob(['﻿'+rows.join('\n')],{type:'text/csv'});
 }
 function exportCsv(){
   if(!H.length){ toast('No hay registros'); return; }
-  const rows=['fecha;hora;objeto;modo;conteo;por color;correcciones',...H.map(r=>{const d=new Date(r.t);return `${d.toLocaleDateString('es-CL')};${d.toLocaleTimeString('es-CL')};${r.label};${r.mode};${r.count};${r.colors||''};${r.fix||''}`;})];
-  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+rows.join('\n')],{type:'text/csv'}));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(csvBlob());
   a.download='conteos_contavision.csv'; a.click();
+}
+async function shareCsv(){   // enviar por WhatsApp, correo, Drive… (lo que ofrezca el teléfono)
+  if(!H.length){ toast('No hay registros'); return; }
+  const f=new File([csvBlob()],'conteos_contavision.csv',{type:'text/csv'});
+  const txt=H.slice(0,10).map(r=>`${new Date(r.t).toLocaleDateString('es-CL')} ${r.place?r.place+': ':''}${r.count} ${r.label.toLowerCase()}`).join('\n');
+  try{
+    if(navigator.canShare && navigator.canShare({files:[f]})) await navigator.share({files:[f],title:'Conteos ContaVisión',text:txt});
+    else await navigator.share({title:'Conteos ContaVisión',text:txt});
+  }catch(e){ if(e && e.name!=='AbortError') exportCsv(); }
 }
 
 /* ---------- UI ---------- */
@@ -2131,7 +2215,8 @@ function syncUI(){
   $('#fishTip').hidden=!(S.preset==='alevines' && S.scene==='real');
   $('#fishTip2').hidden=!(S.preset==='salmones' && S.scene==='real');
   $('#vRoundR').textContent=S.roundR?'aprendido (toca otra para cambiarlo)':'automático (toca una para enseñármelo)';
-  $('#aiThr').value=S.aiThr; $('#vAiThr').textContent=S.aiThr+'%'; $('#aiTiles').checked=S.aiTiles;
+  $('#aiThr').value=S[aiThrKey()]; $('#vAiThr').textContent=S[aiThrKey()]+'%'+(aiFish()?' (peces)':''); $('#aiTiles').checked=aiTilesOn(); $('#aiTiles').disabled=aiFish();
+  $('#aiFishTip').hidden=!aiFish();
   for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir'],['#segMarks','marks']])
     $$(id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===S[key]));
   $$('#chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===S.preset));
@@ -2174,6 +2259,8 @@ $('#hint').addEventListener('click',e=>{ const b=e.target.closest('[data-fix]');
   else if(f==='image'){ S.mode='image'; resetLine(); saveCfg(); syncUI(); syncSourceUI(); reprocessStill(); }
   else if(f==='round'){ S.scene='round'; S.preset='pelotas'; S.roundR=null; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
   else if(f==='real'){ S.scene='real'; if(PRESETS[S.preset].scene==='ai'||PRESETS[S.preset].scene==='round') S.preset='piedras'; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
+  else if(f==='fishai'||f==='fishreal'){ S.preset='salmones'; S.scene=f==='fishai'?'ai':'real'; S.det='auto'; S.aiOnly=null; S.refFrac=null;
+    saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(S.scene==='ai') loadAI(); reprocessStill(); toast(f==='fishai'?'🐠 Contando todo como peces':'🐠 Peces por tono y forma'); }
   else if(f==='all'){ S.aiOnly=null; if(PRESETS[S.preset].only) S.preset='objetos'; saveCfg(); syncUI(); liveHist=[]; reprocessStill(); }
   else if(f==='retry'){ AI.st='off'; loadAI(); } });
 $('#colors').addEventListener('click',e=>{ const b=e.target.closest('[data-type]'); if(!b) return;
@@ -2192,9 +2279,10 @@ bindSeg('#segMode','mode',()=>{ resetLine(); liveHist=[]; syncSourceUI(); reproc
 $('#segScene').addEventListener('click',()=>setTimeout(()=>{ resetLine(); syncVideoMode(); },0));
 bindSeg('#segScene','scene',()=>{
   const ps=PRESETS[S.preset].scene||'real';
-  if(S.scene!==ps && [S.scene,ps].some(v=>v==='ai'||v==='round')) S.preset={ai:'objetos',round:'pelotas',paint:'figuras',real:'piedras'}[S.scene];
+  const keepFish=PRESETS[S.preset].fish && (S.scene==='ai'||S.scene==='real');   // peces: con IA o por tono/forma, sigue contando peces
+  if(S.scene!==ps && !keepFish && [S.scene,ps].some(v=>v==='ai'||v==='round')) S.preset={ai:'objetos',round:'pelotas',paint:'figuras',real:'piedras'}[S.scene];
   S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(S.scene==='ai') loadAI(); reprocessStill(); });
-bindRange('#aiThr','aiThr');
+$('#aiThr').addEventListener('input',e=>{ S[aiThrKey()]=+e.target.value; saveCfg(); syncUI(); reprocessStill(); });
 $('#aiTiles').onchange=e=>{ S.aiTiles=e.target.checked; saveCfg(); reprocessStill(); };
 bindSeg('#segMarks','marks',()=>reprocessStill());
 bindSeg('#segDet','det',()=>{ S.refFrac=null; saveCfg(); syncUI(); reprocessStill(); });
@@ -2235,6 +2323,9 @@ $('#bCal').onclick=()=>{
 $('#bUncal').onclick=()=>{ S.refFrac=null; S.fishK=null; S.fishEl=null; saveCfg(); syncUI(); reprocessStill(); };
 $('#bSave').onclick=saveRecord;
 $('#bCsv').onclick=exportCsv;
+$('#bShare').onclick=shareCsv;
+$('#place').value=S.place||'';
+$('#place').addEventListener('change',e=>{ S.place=e.target.value.trim(); saveCfg(); });
 $('#bClear').onclick=()=>{ if(confirm('¿Borrar todo el historial?')){ H=[]; save('contavision_hist',H); renderHist(); } };
 window.addEventListener('resize',()=>updateSummary(true));
 
@@ -2262,6 +2353,28 @@ window.addEventListener('resize',()=>updateSummary(true));
 
 buildChips(); syncUI(); syncSourceUI(); renderHist(); requestAnimationFrame(loop);
 if(S.scene==='ai') loadAI();   // se descarga mientras eliges la foto o abres la cámara
+
+/* ---------- En terreno: la app queda guardada en el teléfono y funciona sin señal ---------- */
+const FIELD={sw:false};
+function fieldNote(){
+  const n=$('#offNote'), ai=AI.st==='ready'||!!localStorage.getItem('contavision_ai_ok');
+  const app=FIELD.sw ? '✅ La app ya está guardada en este teléfono: abre el mismo link sin señal y funciona (fotos, video, peces, piedras, pelotas, pinturas).'
+    : 'Abre la app una vez con señal y quedará guardada en el teléfono.';
+  n.innerHTML=app+' '+(ai?'✅ La IA también está lista sin señal.':'La 🤖 IA necesita bajarse una vez con señal (unos 15 MB): toca el botón de abajo antes de salir a terreno.');
+  $('#bPrepAI').hidden=ai;
+}
+$('#bPrepAI').onclick=()=>{ if(!navigator.onLine){ toast('Necesitas señal para bajar la IA la primera vez'); return; } loadAI(); toast('🤖 Bajando la IA…'); };
+if('serviceWorker' in navigator && (location.protocol==='https:' || /[?&]sw=1/.test(location.search))){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{ FIELD.sw=true; fieldNote(); }).catch(()=>{});
+}
+let instEv=null;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); instEv=e; $('#bInstall').hidden=false; });
+addEventListener('appinstalled',()=>{ $('#bInstall').hidden=true; toast('📲 App instalada: búscala en tu pantalla de inicio'); });
+$('#bInstall').onclick=async()=>{ if(!instEv) return; instEv.prompt(); try{ await instEv.userChoice; }catch(e){} instEv=null; $('#bInstall').hidden=true; };
+$('#iosTip').hidden=!(/iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone);
+addEventListener('offline',()=>toast('📵 Sin señal: la app sigue funcionando'));
+addEventListener('online',()=>toast('📶 Señal de vuelta'));
+fieldNote();
 </script>
 </body>
 </html>
