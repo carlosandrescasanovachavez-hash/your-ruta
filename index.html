@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a2a6b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Your Ruta">
 <title>Your Ruta — GPS + recorrido del día</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -105,7 +111,7 @@ select option{color:#0b1d4d}
 <main class="app">
 <header>
 <div><h1>📍 <span class="t" id="title">Your Ruta</span></h1><div class="sub" id="subt" data-text="GPS + recorrido del día"></div></div>
-<div class="hright"><div id="status" class="status">Esperando GPS</div><button id="shareBtn" class="sharebtn primary">🔗 Compartir</button></div>
+<div class="hright"><div id="status" class="status">Esperando GPS</div><button id="shareBtn" class="sharebtn primary">🔗 Compartir</button><button id="installBtn" class="sharebtn" style="display:none">📲 Instalar app</button></div>
 </header>
 
 <h2 class="reveal" style="margin-top:0">Resumen de hoy</h2>
@@ -207,6 +213,7 @@ select option{color:#0b1d4d}
 })();
 
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -784,6 +791,16 @@ $('reset').onclick=()=>{
   setTimeout(()=>$('shCopy').textContent='📋 Copiar link',2500);
  };
 })();
+
+/* ---- app instalable ---- */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('installBtn').style.display=''});
+$('installBtn').onclick=async()=>{
+ if(!installEvt)return;installEvt.prompt();
+ const r=await installEvt.userChoice.catch(()=>null);installEvt=null;$('installBtn').style.display='none';
+ if(r&&r.outcome==='accepted')$('msg').textContent='¡Listo! Your Ruta quedó instalada en tu pantalla de inicio.';
+};
+window.addEventListener('appinstalled',()=>{$('installBtn').style.display='none'});
 
 /* ---- inicio ---- */
 try{const m=localStorage.getItem('yourruta:mode');if(MODES[m]){$('mode').value=m;marker.setIcon(iconFor(m))}}catch(e){}
