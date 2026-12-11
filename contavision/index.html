@@ -250,6 +250,16 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <div class="note" data-only="line">Cuenta cada objeto que cruza la línea en el video (en vivo o un video de la galería). Pensado para pasar piedras (o peces) por un canal frente a la cámara fija.</div>
     </div>
 
+    <div class="ctl" data-hide="ai">
+      <h2 style="margin-top:6px">Marcas en la foto</h2>
+      <div class="seg" id="segMarks">
+        <button data-v="auto" class="on">Auto</button>
+        <button data-v="dot">🟢 Punto y número</button>
+        <button data-v="circle">⭕ Círculos</button>
+      </div>
+      <div class="note">Auto: en peces, un punto en la cabeza de cada uno con su número (también dentro de los grupos encimados); en lo demás, círculos.</div>
+    </div>
+
     <div class="ctl" data-hide="ai round">
       <h2 style="margin-top:6px">Cómo detectar</h2>
       <div class="seg" id="segDet">
@@ -383,7 +393,7 @@ const PRESETS = {
   figuras:  {name:'Figuras',   emoji:'🎨', scene:'paint', det:'auto'}
 };
 const DEF = {cfgv:2, preset:'objetos', mode:'image', scene:'ai', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
-  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null, fishK:null, fishEl:null};
+  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null, fishK:null, fishEl:null, marks:'auto'};
 const saved0 = load('contavision_cfg', {});
 if(saved0.cfgv!==2 && saved0.cfgv!==3 && saved0.cfgv!==4){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
 if(saved0.cfgv!==4) delete saved0.aiThr;                                                 // exigencia normal 60%
@@ -821,7 +831,7 @@ function blobShape(lab,W,b){   // ejes principales: qué tan alargada es, su lar
     let dip=1e9; for(let q=Math.min(i1,j);q<=Math.max(i1,j);q++) dip=Math.min(dip,sm[q]);
     let ext=0; for(let q=j-4;q<=j+4;q++) if(q>=0&&q<NB&&sm[q]>=.6*sm[j]) ext++;
     const r=dip/Math.min(sm[i1],sm[j]); if(r<=.72 && ext>=6) h2=Math.max(h2,1-r); }
-  return {el:Math.sqrt(l2/(l1||1)), len, k:b.area/(len*len), fill:b.area/(len*wid), h2};
+  return {el:Math.sqrt(l2/(l1||1)), len, k:b.area/(len*len), fill:b.area/(len*wid), h2, ang:th};
 }
 function countEyes(d,lab,W,b,T,len){   // ojos: manchitas muy oscuras y redondas; de costado cada pez muestra uno
   const bw=b.x1-b.x0+1, bh=b.y1-b.y0+1, m=new Uint8Array(bw*bh), st=[], C=[];
@@ -837,6 +847,33 @@ function countEyes(d,lab,W,b,T,len){   // ojos: manchitas muy oscuras y redondas
   }
   const keep=[]; for(const c of C.sort((p,q)=>q.a-p.a)) if(keep.every(k=>Math.hypot(k.x-c.x,k.y-c.y)>.1*len)) keep.push(c);
   return keep.length;
+}
+/* Dónde poner el punto de cada pez de una mancha: en peces, la cabeza (lo más oscuro: los ojos), separando un punto
+   por pez; si no alcanzan los puntos oscuros (o no son peces), se reparte la mancha en partes iguales (k-medias). */
+function marksDot(){ return S.marks==='dot' || (S.marks!=='circle' && !!PRESETS[S.preset].fish); }
+function blobPoints(d,lab,W,b,est,fishy){
+  if(est<=1 && !fishy) return [[b.cx,b.cy]];
+  const P=[]; for(let y=b.y0;y<=b.y1;y++) for(let x=b.x0;x<=b.x1;x++) if(lab[y*W+x]===b.id) P.push(x,y);
+  const n=P.length>>1; if(!n) return [[b.cx,b.cy]];
+  if(fishy){
+    const Y=new Float32Array(n), ord=new Uint32Array(n);
+    for(let i=0;i<n;i++){ const x=P[2*i], y=P[2*i+1]; let s=0,c=0;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const q=((y+dy)*W+x+dx)*4; if(q>=0&&q<d.length){ s+=d[q]*77+d[q+1]*150+d[q+2]*29; c++; } }
+      Y[i]=s/c; ord[i]=i; }
+    ord.sort((a,c)=>Y[a]-Y[c]);
+    const sep=Math.max(3,.32*Math.sqrt(6*b.area/est)), out=[];
+    for(let k=0;k<n && out.length<est;k++){ const i=ord[k], x=P[2*i], y=P[2*i+1];
+      if(Y[i]>Y[ord[0]]+60*256) break;   // ya no es oscuro: no es una cabeza
+      if(out.every(p=>(p[0]-x)**2+(p[1]-y)**2>=sep*sep)) out.push([x,y]); }
+    if(out.length===est) return out;
+  }
+  // k-medias sobre los píxeles de la mancha
+  let C=[]; for(let k=0;k<est;k++){ const i=Math.floor((k+.5)/est*n); C.push([P[2*i],P[2*i+1]]); }
+  const step=Math.max(1,Math.floor(n/1500));
+  for(let it=0;it<8;it++){ const S2=C.map(()=>[0,0,0]);
+    for(let i=0;i<n;i+=step){ const x=P[2*i], y=P[2*i+1]; let bk=0,bd=1e18; for(let k=0;k<est;k++){ const dd=(C[k][0]-x)**2+(C[k][1]-y)**2; if(dd<bd){bd=dd;bk=k;} } S2[bk][0]+=x; S2[bk][1]+=y; S2[bk][2]++; }
+    C=C.map((c,k)=>S2[k][2]?[S2[k][0]/S2[k][2],S2[k][1]/S2[k][2]]:c); }
+  return C;
 }
 function quant(a,t){ if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); return b[Math.min(b.length-1,Math.max(0,Math.round((b.length-1)*t)))]; }
 /* Peces de costado de tamaños distintos: dos encimados o tocándose dejan una mancha más GRUESA para su largo que un pez
@@ -987,12 +1024,48 @@ function analyzeRound(img,useEdits){
 }
 
 /* ---------- Análisis ---------- */
+let thrMemo={img:null,key:'',t:0};
 function analyze(img, useEdits){
   const w=img.width, h=img.height, d=img.data, N=w*h;
   const bx=Math.round(w*S.border/100), by=Math.round(h*S.border/100);
   const X0=bx, X1=w-bx, Y0=by, Y1=h-by, roiA=Math.max(1,(X1-X0)*(Y1-Y0));
   const scale=Math.max(1, Math.round(w/400));
   const mask=new Uint8Array(N), info={};
+  const fish=!!PRESETS[S.preset].fish && S.scene==='real';
+  const wmed=a=>{ const s=[...a].sort((x,y)=>x-y), T=s.reduce((x,y)=>x+y,0); let c=0; for(const v of s){ c+=v; if(c>=T/2) return v; } return 0; };
+  // máscara → manchas (limpieza, etiquetado, tamaño mínimo y "polvo")
+  const segment=(mk,water=info.water)=>{
+    let m=mk;
+    const k= fish ? Math.min(1,S.clean) : S.clean*scale;   // los alevines son delgados: limpieza mínima para no borrarlos
+    if(k>0){ m=morph(m,w,h,k,true); m=morph(m,w,h,k,false); }
+    if(fish && scale>1){ m=morph(m,w,h,1,false); m=morph(m,w,h,1,true); }   // une cabeza y cola que quedaron separadas
+    const L=labelBlobs(m,w,h);
+    const minA= fish ? Math.max(4,N*2e-5) : Math.max(3, minFrac()*N), maxA=0.35*roiA;
+    const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
+    // descarta "polvo": manchas mucho más chicas que el objeto típico
+    // mediana ponderada por superficie en peces: muchas motitas de reflejo no deben achicar el "tamaño típico"
+    const ref0=S.refFrac? S.refFrac*N : fish&&water ? wmed(valid.map(b=>b.area))*.6 : median(valid.map(b=>b.area));
+    const dust=fish&&!water?.07:DUST;   // peces de costado: admite alevines chicos entre los grandes
+    for(let i=valid.length-1;i>=0;i--) if(valid[i].area<dust*ref0) valid.splice(i,1);
+    return {L,valid,ref0};
+  };
+  // Umbral estable (peces, foto quieta): se cuenta con 9 umbrales alrededor del normal y se elige el del tramo donde
+  // la cuenta casi no cambia. Con un umbral muy alto cada pez se parte en trozos; muy bajo, se juntan con reflejos.
+  const pickThr=(sc,base,step,tag)=>{
+    if(!useEdits) return base;
+    const key=[tag,S.border,S.clean,S.preset,S.refFrac||0,base,step].join('|');
+    if(thrMemo.img===img && thrMemo.key===key) return thrMemo.t;
+    const C=[];
+    for(let j=-4;j<=4;j++){ const t=Math.round(base+step*j); if(t<1||t>254) continue;
+      const mk=new Uint8Array(N); for(let y=Y0;y<Y1;y++) for(let x=X0;x<X1;x++){ const i=y*w+x; if(sc[i]>=t) mk[i]=1; }
+      C.push({t,n:segment(mk,tag[0]==='w').valid.length}); }
+    let best=null;
+    for(let i=1;i<C.length-1;i++){
+      const v=(Math.abs(C[i+1].n-C[i].n)+Math.abs(C[i].n-C[i-1].n))/Math.max(1,C[i].n), dd=v+Math.abs(C[i].t-base)/step*.012;
+      if(!best||dd<best.d) best={t:C[i].t,d:dd}; }
+    const t=best?best.t:base; thrMemo={img,key,t}; info.thrScan=C.map(c=>c.t+':'+c.n).join(' '); info.thr=t;
+    return t;
+  };
 
   if(S.det==='color'){
     if(!S.pick){ info.needPick=true; }
@@ -1004,38 +1077,28 @@ function analyze(img, useEdits){
       }
     }
   } else {
-    let wat= PRESETS[S.preset].fish && S.scene==='real' && S.det==='auto' ? waterScore(d,w,h,X0,X1,Y0,Y1) : null;
+    let wat= fish && (S.det==='auto'||S.det==='dark') ? waterScore(d,w,h,X0,X1,Y0,Y1) : null;
     if(wat){
       // umbral: casi sin el tono del agua (los peces grises también cuentan; reflejos y sombras siguen siendo del tono del agua)
-      const thr=Math.round(128-.2*wat.st-S.sens*.15); let on=0;
+      const t0=pickThr(wat.v,Math.round(128-.2*wat.st),Math.max(1,.05*wat.st),'w'+S.det);
+      const thr=Math.round(t0-S.sens*.03*wat.st/9); let on=0;
       for(let y=Y0;y<Y1;y++) for(let x=X0;x<X1;x++){ const i=y*w+x; if(wat.v[i]>=thr){ mask[i]=1; on++; } }
       if(on<roiA*.002 || on>roiA*.4){ mask.fill(0); wat=null; }   // no hay peces de otro tono: se usa lo oscuro
       else info.water=true;
     }
     if(!wat){
     const sc=bgScore(d,w,h,info);
-    const thr=Math.min(230,Math.max(12,Math.round(BG_T*255-S.sens*1.5)));
+    // peces: el umbral se elige solo donde la cuenta es estable; la sensibilidad solo lo corre un poco
+    const t0=fish ? pickThr(sc,Math.round(BG_T*255),9,'b'+S.det) : Math.round(BG_T*255);
+    const thr=Math.min(230,Math.max(12,Math.round(t0-S.sens*(fish?.3:1.5))));
     let on=0;
     for(let y=Y0;y<Y1;y++) for(let x=X0;x<X1;x++){ const i=y*w+x; if(sc[i]>=thr){ mask[i]=1; on++; } }
     if(on<roiA*0.0005) info.lowContrast=true;
     }
   }
 
-  const fish=!!PRESETS[S.preset].fish && S.scene==='real';
   if(fish) info.fish=true;
-  let m=mask;
-  const k= fish ? Math.min(1,S.clean) : S.clean*scale;   // los alevines son delgados: limpieza mínima para no borrarlos
-  if(k>0){ m=morph(m,w,h,k,true); m=morph(m,w,h,k,false); }
-  if(fish && scale>1){ m=morph(m,w,h,1,false); m=morph(m,w,h,1,true); }   // une cabeza y cola que quedaron separadas
-  const L=labelBlobs(m,w,h);
-  const minA= fish ? Math.max(4,N*2e-5) : Math.max(3, minFrac()*N), maxA=0.35*roiA;
-  const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
-  // descarta "polvo": manchas mucho más chicas que el objeto típico
-  // mediana ponderada por superficie en peces: muchas motitas de reflejo no deben achicar el "tamaño típico"
-  const wmed=a=>{ const s=[...a].sort((x,y)=>x-y), T=s.reduce((x,y)=>x+y,0); let c=0; for(const v of s){ c+=v; if(c>=T/2) return v; } return 0; };
-  const ref0=S.refFrac? S.refFrac*N : fish&&info.water ? wmed(valid.map(b=>b.area))*.6 : median(valid.map(b=>b.area));
-  const dust=fish&&!info.water?.07:DUST;   // peces de costado: admite alevines chicos entre los grandes
-  for(let i=valid.length-1;i>=0;i--) if(valid[i].area<dust*ref0) valid.splice(i,1);
+  const {L,valid,ref0}=segment(mask);
   let flat=[];
   if(S.mode==='image' && S.flat && S.scene!=='paint' && !fish && valid.length){
     let dk=info.dk; if(!dk){ const tmp={}; bgScore(d,w,h,tmp,true); dk=tmp.dk; }
@@ -1068,24 +1131,36 @@ function analyze(img, useEdits){
   if(S.refFrac){ ref=S.refFrac*N; calibrated=true; } else ref=median(valid.map(b=>b.area))||1;
   // peces: si los tamaños varían mucho (peces de costado, unos más cerca que otros) la superficie no sirve
   // para saber cuántos hay en una mancha; se usa la forma (lomos). Si son parejos (bandeja), sirve la superficie.
-  let fishVar=false;
-  // piscina vista en ángulo: los peces lejanos se ven más chicos → cada mancha se compara con sus vecinas más cercanas
-  if(fish && info.water && valid.length>=4){
+  let fishVar=false, topView=!!info.water;
+  if(fish && valid.length>=3 && !info.water){
+    const as=valid.map(b=>b.area).sort((a,c)=>a-c), p70=as[Math.min(as.length-1,Math.floor((as.length-1)*.7+.5))];
+    const low=as.filter(a=>a<=p70), mu=low.reduce((a,c)=>a+c,0)/low.length, cv=Math.sqrt(low.reduce((a,c)=>a+(c-mu)**2,0)/low.length)/mu;
+    fishVar=cv>.25;
+    if(fishVar && valid.length>=4){
+      // de costado los peces nadan casi horizontales; desde arriba apuntan a cualquier lado → reglas distintas
+      for(const b of valid) b.ang=blobShape(L.lab,w,b).ang;
+      const horiz=valid.filter(b=>Math.abs(Math.sin(b.ang))<.42).length/valid.length;
+      if(horiz<.7){ fishVar=false; topView=true; info.topVar=true; }
+    }
+    info.fishVar=fishVar;
+    if(!S.refFrac && fishVar) ref=p70;
+  }
+  // desde arriba con tamaños dispares (piscina en ángulo, alevines borrosos o con la cola transparente):
+  // cada mancha se compara con sus vecinas más cercanas
+  if(fish && topView && valid.length>=4 && !S.refFrac){
+    // vecinas "enteras" (no trozos sueltos de un pez: cabeza u ojo separados del cuerpo transparente)
+    const mA=wmed(valid.map(b=>b.area))*.6, whole=valid.filter(o=>o.area>=.5*mA);
     for(const b of valid){
       // percentil 40 de las 8 vecinas: aunque algunas vecinas sean grupos, la referencia sigue siendo un pez solo
-      const nb=valid.filter(o=>o!==b).map(o=>[(o.cx-b.cx)**2+(o.cy-b.cy)**2,o.area]).sort((p,q)=>p[0]-q[0]).slice(0,8).map(o=>o[1]);
-      b.refL=quant(nb,.4); }
+      const nb=whole.filter(o=>o!==b).map(o=>[(o.cx-b.cx)**2+(o.cy-b.cy)**2,o.area]).sort((p,q)=>p[0]-q[0]).slice(0,8).map(o=>o[1]);
+      b.refL=nb.length>=3?quant(nb,.4):mA; }
     // forma: dos peces juntos dejan una mancha más gruesa para su largo, o una cintura delgada entre dos lomos
     const Bs=valid.map(b=>(b.B=blobDist(L.lab,w,b)).mx), tD=median(Bs);
     for(const b of valid){ b.cores=blobCores(b.B,.6*tD,.85*tD); b.cs=blobCores(b.B,.5*b.B.mx,.8*b.B.mx); delete b.B;
       const sh=blobShape(L.lab,w,b); b.el=sh.el; b.fill=sh.fill; }
     const el0=quant(valid.map(b=>b.el),.35)||1; for(const b of valid) b.eR=b.el/el0;
   }
-  if(fish && valid.length>=3 && !info.water){
-    const as=valid.map(b=>b.area).sort((a,c)=>a-c), p70=as[Math.min(as.length-1,Math.floor((as.length-1)*.7+.5))];
-    const low=as.filter(a=>a<=p70), mu=low.reduce((a,c)=>a+c,0)/low.length, cv=Math.sqrt(low.reduce((a,c)=>a+(c-mu)**2,0)/low.length)/mu;
-    fishVar=cv>.25; info.fishVar=fishVar;
-    if(!S.refFrac) ref=fishVar?p70:ref;
+  if(fish && valid.length>=3 && !topView){
     const Bs=valid.map(b=>(b.B=blobDist(L.lab,w,b)).mx), tD=median(Bs);
     for(const b of valid){ b.cores=blobCores(b.B,.6*tD,.85*tD); b.cs=blobCores(b.B,.5*b.B.mx,.8*b.B.mx); b.mx=b.B.mx; delete b.B; }
     if(fishVar){
@@ -1127,8 +1202,9 @@ function analyze(img, useEdits){
       const c=S.fishK||1, ra=b.rel, re= dk&&refDk&&ra>=1.15 ? dk[b.id]/refDk : 0, co=b.cores||1;
       b.relE=re;
       if(fishVar){ const r=fishShapeEst(b,S.fishEl||1.3); b.est=r.e; b.lo=r.lo; b.hi=r.hi; }   // tamaños dispares: manda la forma
-      else if(b.refL){   // piscina: el tamaño varía mucho (ángulo, cuánto del pez tiene el tono) → solo grupos evidentes
+      else if(b.refL){ const rc0=ra;   // piscina: el tamaño varía mucho (ángulo, cuánto del pez tiene el tono) → solo grupos evidentes
         // (la "cintura" se mide contra el grosor de la misma mancha: la cola abierta de un pez cercano no es otro pez)
+        if(rc0<1.2) b.cs=1;   // en una mancha chica la "cintura" es ruido
         const rc=ra*c, thick=b.eR>=1.35 || b.fill<.5, neck=b.cs>=2;
         // dos peces cruzados en X: mucho más anchos para su largo que cualquier pez solo, aunque esté curvado
         const cross=b.eR>=2 && rc>=1.1;
@@ -1151,6 +1227,7 @@ function analyze(img, useEdits){
     if(b.est>1){ clusters++; extra+=b.est-1; } else single.push(b.area);
     count+=b.est; totA+=b.area;
   }
+  if(marksDot()) for(const b of valid) b.pts=blobPoints(d,L.lab,w,b,b.est,fish);
   const auto=count;
   const range={lo:valid.reduce((a,b)=>a+(b.est>1||fish?b.lo:1),0)+adds.length, hi:valid.reduce((a,b)=>a+(b.est>1||fish?b.hi:1),0)+adds.length};
   count+=adds.length;
@@ -1405,7 +1482,18 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
   const label=(x,y,txt,bg)=>{ const tw=c.measureText(txt).width+8*dpr;
     c.fillStyle=bg; roundRect(c,x-tw/2,y-fs*.75,tw,fs*1.5,fs*.6); c.fill();
     c.fillStyle='#fff'; c.fillText(txt,x,y+.5); };
-  for(const b of R.valid){
+  // estilo "punto y número": un punto en cada pez (en la cabeza si se ve) y su número al lado
+  const dots=marksDot();
+  const dot=(x,y,col)=>{ c.beginPath(); c.arc(x,y,3.4*dpr,0,Math.PI*2); c.fillStyle=col; c.fill(); c.lineWidth=1.2*dpr; c.strokeStyle='rgba(0,0,0,.75)'; c.stroke(); };
+  const num=(x,y,txt)=>{ c.save(); c.textAlign='left'; c.font=`800 ${Math.round(fs*1.05)}px system-ui,sans-serif`;
+    c.lineJoin='round'; c.lineWidth=3*dpr; c.strokeStyle='rgba(0,0,0,.85)'; c.strokeText(txt,x+5*dpr,y-6*dpr); c.fillStyle='#ffe95c'; c.fillText(txt,x+5*dpr,y-6*dpr); c.restore(); };
+  if(dots) for(const b of R.valid){
+    const cl=b.est>1, pts=b.pts&&b.pts.length?b.pts:[[b.cx,b.cy]];
+    for(let q=0;q<b.est;q++){ const p=pts[Math.min(q,pts.length-1)], x=ox+p[0]*k, y=oy+p[1]*k; n++;
+      dot(x,y,b.inc?'#a78bfa':cl?'#ffb547':'#3dff7a');
+      if(S.mode==='image' && !many) num(x,y,String(n)); }
+  }
+  if(!dots) for(const b of R.valid){
     const x=ox+b.cx*k, y=oy+b.cy*k, r=Math.max(4*dpr, Math.sqrt(b.area/Math.PI)*k);
     const cl=b.est>1;
     c.lineWidth=2*dpr; c.strokeStyle=b.inc?'#a78bfa':cl?'#ffb547':'#2de2c4';
@@ -1419,6 +1507,7 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
   for(const a of (R.adds||[])){
     const x=ox+a.x*k, y=oy+a.y*k, r=Math.max(8*dpr,(R.rRef||6)*k);
     n++;
+    if(dots){ dot(x,y,'#a78bfa'); if(!many) num(x,y,'+'+n); continue; }
     c.lineWidth=2.2*dpr; c.strokeStyle='#a78bfa'; c.beginPath(); c.arc(x,y,r+2*dpr,0,Math.PI*2); c.stroke();
     if(!many) label(x,y,'+'+n,'rgba(76,29,149,.9)');
   }
@@ -1550,6 +1639,10 @@ function updateSummary(force){
     const dud=R.range.hi-R.range.lo;
     hint.textContent=`💧 Agua de color: separo los peces por su tono, así no cuento reflejos, sombras ni baldosas.${dud?` ${dud} se ve${dud>1?'n':''} más grande${dud>1?'s':''} que sus vecinos (¿2 encimados?): rango ${R.range.lo}–${R.range.hi}.`:''} Si sobra o falta alguno, corrígelo con ✏️.`;
     if(dud) hint.className='hint warn'; }
+  else if(R.info.topVar && S.mode==='image' && !editing && R.valid.length){
+    const dud=R.range.hi-R.range.lo;
+    hint.textContent=`🐟 Vista desde arriba: comparo cada pez con sus vecinos, así no confundo uno cercano (más grande) con dos.${dud?` ${dud} se ve${dud>1?'n':''} más grueso${dud>1?'s':''} que sus vecinos (¿2 encimados?): rango ${R.range.lo}–${R.range.hi}.`:''} Si sobra o falta alguno, corrígelo con ✏️.`;
+    if(dud) hint.className='hint warn'; }
   else if(R.info.fishVar && S.mode==='image' && !editing && R.valid.length){
     const dud=R.range.hi-R.range.lo;
     hint.textContent= R.clusters||dud ? `🐠 Tamaños distintos: separé ${R.clusters} grupo${R.clusters===1?'':'s'} encimado${R.clusters===1?'':'s'} por su forma y sus ojos${dud?` y hay ${dud} caso${dud>1?'s':''} dudoso${dud>1?'s':''} (rango ${R.range.lo}–${R.range.hi})`:''}. Para afinar: cuenta a mano, escribe el número y toca 🎯 Calibrar, o corrige con ✏️.` : '🐠 Tamaños distintos: cuento cada pez por su forma. Si ves alguno mal, corrígelo con ✏️.';
@@ -1655,6 +1748,7 @@ function updateSummary(force){
       setTile(2,R.clusters?`${R.clusters} (${R.count-(R.valid.length-R.clusters)-nA})`:'0','Grupos encimados');
       setTile(3,spread?`${lo}–${hi}`:String(R.count),'Rango probable');
       if(R.info.water) setTile(4,'Tono del agua','Cómo separa los peces');
+      else if(R.info.topVar) setTile(4,'Vecinos','Cómo separa grupos');
       else if(R.info.fishVar) setTile(4,S.fishEl?'Forma (calibrada)':'Forma y ojos','Cómo separa grupos');
       else setTile(4,R.calibrated?'Aprendido':'Automático','Tamaño de uno');
       const rel=spread/Math.max(1,R.count);
@@ -2038,7 +2132,7 @@ function syncUI(){
   $('#fishTip2').hidden=!(S.preset==='salmones' && S.scene==='real');
   $('#vRoundR').textContent=S.roundR?'aprendido (toca otra para cambiarlo)':'automático (toca una para enseñármelo)';
   $('#aiThr').value=S.aiThr; $('#vAiThr').textContent=S.aiThr+'%'; $('#aiTiles').checked=S.aiTiles;
-  for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir']])
+  for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir'],['#segMarks','marks']])
     $$(id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===S[key]));
   $$('#chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===S.preset));
   $('#sens').value=S.sens; $('#vSens').textContent=(S.sens>0?'+':'')+S.sens;
@@ -2102,6 +2196,7 @@ bindSeg('#segScene','scene',()=>{
   S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(S.scene==='ai') loadAI(); reprocessStill(); });
 bindRange('#aiThr','aiThr');
 $('#aiTiles').onchange=e=>{ S.aiTiles=e.target.checked; saveCfg(); reprocessStill(); };
+bindSeg('#segMarks','marks',()=>reprocessStill());
 bindSeg('#segDet','det',()=>{ S.refFrac=null; saveCfg(); syncUI(); reprocessStill(); });
 bindSeg('#segOri','lineOri',resetLine);
 bindSeg('#segDir','dir',resetLine);

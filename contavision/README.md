@@ -40,8 +40,17 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
       cuenta reflejos del sol, sombras de los peces ni juntas de baldosas. Sirve para fotos desde arriba y en
       ángulo: cada pez se compara con sus vecinos (los lejanos se ven más chicos), y solo se cuenta como grupo
       una mancha más grande **y** más gruesa que sus vecinas (o dos peces cruzados en X).
+    - **Vista desde arriba o de costado**: con Salmones la app mira hacia dónde apuntan los peces. Si casi
+      todos están horizontales, es una foto de costado (separa por forma y ojos); si apuntan para todos
+      lados, es desde arriba (compara cada pez con sus vecinos, como en el agua de color).
+    - **Mismo número con cualquier ajuste**: en modos de peces, la app prueba varios umbrales y se queda
+      con el que da un conteo estable (el que menos cambia si se mueve un poco). La sensibilidad solo afina
+      alrededor de ese punto, así que cambiar los ajustes ya no hace saltar el conteo de 9 a 30.
   - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
 - **Formato de conteo**:
+  - **Marcas en la foto**: *Auto* (peces → punto y número), **🟢 Punto y número** (un punto en la cabeza
+    de cada pez u objeto con su número al lado; verde si está suelto, ámbar si está en un grupo encimado,
+    morado si lo agregaste a mano) o **⭕ Círculos** (contorno de cada mancha, como antes);
   - números en orden de lectura (filas de arriba a abajo, de izquierda a derecha); un cúmulo muestra
     los números que abarca (p. ej. `5–7`);
   - contador grande sobre la imagen, que también queda en el video grabado;
