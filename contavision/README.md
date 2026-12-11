@@ -35,6 +35,11 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
       largos y delgados) y, si la foto está nítida, por sus **ojos** (de costado cada pez muestra uno).
       Los casos dudosos entran en el rango probable. **🎯 Calibrar** con un conteo a mano ajusta cuándo
       una mancha vale más de un pez en tu estanque.
+    - **💧 Agua de color** (piscina azul, estanque verde; Salmones o Alevines con detección *Auto*): la app
+      lo reconoce sola y separa los peces por su **tono** distinto al del agua, no por lo oscuro, así que no
+      cuenta reflejos del sol, sombras de los peces ni juntas de baldosas. Sirve para fotos desde arriba y en
+      ángulo: cada pez se compara con sus vecinos (los lejanos se ven más chicos), y solo se cuenta como grupo
+      una mancha más grande **y** más gruesa que sus vecinas (o dos peces cruzados en X).
   - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
 - **Formato de conteo**:
   - números en orden de lectura (filas de arriba a abajo, de izquierda a derecha); un cúmulo muestra

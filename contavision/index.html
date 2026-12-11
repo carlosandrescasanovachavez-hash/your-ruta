@@ -223,7 +223,7 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       </div>
       <div class="note" data-only="ai">Reconoce 80 tipos de objetos comunes (personas, animales, vehículos, sillas, mesas, botellas, tazas, frutas, celulares…). Toca un tipo en el resumen para contar <b>solo ese</b>. No reconoce piedras, semillas ni piezas: para eso usa <b>📄 Fondo liso</b>. Para un montón de pelotas, frutas o monedas usa <b>⚪ Redondos</b>.</div>
       <div class="note" data-only="real">Para objetos sobre una hoja blanca o un fondo liso (piedras, semillas, piezas), con luz de lado.</div>
-      <div class="note" id="fishTip2" hidden>🐠 <b>Para salmones en estanque:</b> foto de costado contra el fondo claro, bien enfocada (que se vean los ojos) y sin brillo en el vidrio.
+      <div class="note" id="fishTip2" hidden>🐠 <b>Para salmones:</b> en una piscina o estanque de color (azul, verde) la foto puede ser desde arriba: separo los peces por su tono, sin contar reflejos ni sombras. En un estanque claro, foto de costado bien enfocada (que se vean los ojos) y sin brillo en el vidrio.
         Si son de tamaños distintos, separo los encimados por su <b>forma</b> (dos juntos se ven más gruesos para su largo) y por sus <b>ojos</b>. Para afinar con tu estanque: cuenta a mano una foto, escribe el número y toca <b>🎯 Calibrar</b>.</div>
       <div class="note" id="fishTip" hidden>🐟 <b>Para alevines:</b> bandeja blanca con poca agua, foto desde arriba y bien de frente, luz pareja sin reflejos. Mientras más separados, más exacto.
         <b>Toca un alevín que esté solo</b> para enseñarme su tamaño; así estimo cuántos hay en cada grupo encimado. Para máxima precisión, cuenta a mano los de una foto, escribe el número y toca <b>🎯 Calibrar</b> (más abajo).</div>
@@ -530,6 +530,19 @@ function bgScore(d,w,h,info,forceDark){
     }
   }
   return boxBlur(out,w,h,Math.max(1,Math.round(w/400)));
+}
+
+/* Agua de color (piscina azul, estanque verde): los peces se separan por su TONO, opuesto al del agua,
+   y no por lo oscuro. Así no cuentan los reflejos del sol, las sombras de los peces ni las juntas de las baldosas
+   (todos conservan el tono del agua). Devuelve null si el fondo no tiene un color marcado. */
+function waterScore(d,w,h,X0,X1,Y0,Y1){
+  const oa=[], ob=[], mx=[], step=Math.max(1,Math.round(Math.sqrt((X1-X0)*(Y1-Y0)/40000)));
+  for(let y=Y0;y<Y1;y+=step) for(let x=X0;x<X1;x+=step){ const j=(y*w+x)*4; oa.push(d[j]-d[j+2]); ob.push(d[j+1]-(d[j]+d[j+2])/2); mx.push(Math.max(d[j],d[j+1],d[j+2])); }
+  const a0=median(oa), b0=median(ob), st=Math.hypot(a0,b0);
+  if(st<16 || st<.18*median(mx)) return null;   // estanque blanco o gris (apenas azulado): no es "agua de color"
+  const ux=-a0/st, uy=-b0/st, N=w*h, v=new Uint8ClampedArray(N);
+  for(let i=0,j=0;i<N;i++,j+=4) v[i]=128+(d[j]-d[j+2])*ux+(d[j+1]-(d[j]+d[j+2])/2)*uy;
+  return {v:boxBlur(v,w,h,Math.max(1,Math.round(w/500))), st};
 }
 
 /* Solidez = área / área de su envolvente convexa. Una piedra sola ≈ 0.9–1; dos pegadas < 0.9 */
@@ -991,11 +1004,21 @@ function analyze(img, useEdits){
       }
     }
   } else {
+    let wat= PRESETS[S.preset].fish && S.scene==='real' && S.det==='auto' ? waterScore(d,w,h,X0,X1,Y0,Y1) : null;
+    if(wat){
+      // umbral: casi sin el tono del agua (los peces grises también cuentan; reflejos y sombras siguen siendo del tono del agua)
+      const thr=Math.round(128-.2*wat.st-S.sens*.15); let on=0;
+      for(let y=Y0;y<Y1;y++) for(let x=X0;x<X1;x++){ const i=y*w+x; if(wat.v[i]>=thr){ mask[i]=1; on++; } }
+      if(on<roiA*.002 || on>roiA*.4){ mask.fill(0); wat=null; }   // no hay peces de otro tono: se usa lo oscuro
+      else info.water=true;
+    }
+    if(!wat){
     const sc=bgScore(d,w,h,info);
     const thr=Math.min(230,Math.max(12,Math.round(BG_T*255-S.sens*1.5)));
     let on=0;
     for(let y=Y0;y<Y1;y++) for(let x=X0;x<X1;x++){ const i=y*w+x; if(sc[i]>=thr){ mask[i]=1; on++; } }
     if(on<roiA*0.0005) info.lowContrast=true;
+    }
   }
 
   const fish=!!PRESETS[S.preset].fish && S.scene==='real';
@@ -1008,8 +1031,10 @@ function analyze(img, useEdits){
   const minA= fish ? Math.max(4,N*2e-5) : Math.max(3, minFrac()*N), maxA=0.35*roiA;
   const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
   // descarta "polvo": manchas mucho más chicas que el objeto típico
-  const ref0=S.refFrac? S.refFrac*N : median(valid.map(b=>b.area));
-  const dust=fish?.07:DUST;
+  // mediana ponderada por superficie en peces: muchas motitas de reflejo no deben achicar el "tamaño típico"
+  const wmed=a=>{ const s=[...a].sort((x,y)=>x-y), T=s.reduce((x,y)=>x+y,0); let c=0; for(const v of s){ c+=v; if(c>=T/2) return v; } return 0; };
+  const ref0=S.refFrac? S.refFrac*N : fish&&info.water ? wmed(valid.map(b=>b.area))*.6 : median(valid.map(b=>b.area));
+  const dust=fish&&!info.water?.07:DUST;   // peces de costado: admite alevines chicos entre los grandes
   for(let i=valid.length-1;i>=0;i--) if(valid[i].area<dust*ref0) valid.splice(i,1);
   let flat=[];
   if(S.mode==='image' && S.flat && S.scene!=='paint' && !fish && valid.length){
@@ -1044,7 +1069,19 @@ function analyze(img, useEdits){
   // peces: si los tamaños varían mucho (peces de costado, unos más cerca que otros) la superficie no sirve
   // para saber cuántos hay en una mancha; se usa la forma (lomos). Si son parejos (bandeja), sirve la superficie.
   let fishVar=false;
-  if(fish && valid.length>=3){
+  // piscina vista en ángulo: los peces lejanos se ven más chicos → cada mancha se compara con sus vecinas más cercanas
+  if(fish && info.water && valid.length>=4){
+    for(const b of valid){
+      // percentil 40 de las 8 vecinas: aunque algunas vecinas sean grupos, la referencia sigue siendo un pez solo
+      const nb=valid.filter(o=>o!==b).map(o=>[(o.cx-b.cx)**2+(o.cy-b.cy)**2,o.area]).sort((p,q)=>p[0]-q[0]).slice(0,8).map(o=>o[1]);
+      b.refL=quant(nb,.4); }
+    // forma: dos peces juntos dejan una mancha más gruesa para su largo, o una cintura delgada entre dos lomos
+    const Bs=valid.map(b=>(b.B=blobDist(L.lab,w,b)).mx), tD=median(Bs);
+    for(const b of valid){ b.cores=blobCores(b.B,.6*tD,.85*tD); b.cs=blobCores(b.B,.5*b.B.mx,.8*b.B.mx); delete b.B;
+      const sh=blobShape(L.lab,w,b); b.el=sh.el; b.fill=sh.fill; }
+    const el0=quant(valid.map(b=>b.el),.35)||1; for(const b of valid) b.eR=b.el/el0;
+  }
+  if(fish && valid.length>=3 && !info.water){
     const as=valid.map(b=>b.area).sort((a,c)=>a-c), p70=as[Math.min(as.length-1,Math.floor((as.length-1)*.7+.5))];
     const low=as.filter(a=>a<=p70), mu=low.reduce((a,c)=>a+c,0)/low.length, cv=Math.sqrt(low.reduce((a,c)=>a+(c-mu)**2,0)/low.length)/mu;
     fishVar=cv>.25; info.fishVar=fishVar;
@@ -1081,7 +1118,7 @@ function analyze(img, useEdits){
   const single=[];
   const rRef=Math.sqrt(ref/Math.PI);
   for(const b of valid){
-    b.rel=b.area/ref;
+    b.rel=b.area/(b.refL||ref);
     b.est=1;
     b.lo=b.hi=1;
     if(fish){
@@ -1090,8 +1127,17 @@ function analyze(img, useEdits){
       const c=S.fishK||1, ra=b.rel, re= dk&&refDk&&ra>=1.15 ? dk[b.id]/refDk : 0, co=b.cores||1;
       b.relE=re;
       if(fishVar){ const r=fishShapeEst(b,S.fishEl||1.3); b.est=r.e; b.lo=r.lo; b.hi=r.hi; }   // tamaños dispares: manda la forma
+      else if(b.refL){   // piscina: el tamaño varía mucho (ángulo, cuánto del pez tiene el tono) → solo grupos evidentes
+        // (la "cintura" se mide contra el grosor de la misma mancha: la cola abierta de un pez cercano no es otro pez)
+        const rc=ra*c, thick=b.eR>=1.35 || b.fill<.5, neck=b.cs>=2;
+        // dos peces cruzados en X: mucho más anchos para su largo que cualquier pez solo, aunque esté curvado
+        const cross=b.eR>=2 && rc>=1.1;
+        b.est=Math.max(1, b.cs, rc>=1.55&&thick || cross ? Math.max(2,Math.round(rc/1.1)) : 1);
+        b.lo= b.est>1 && !neck && !cross && rc<2.4 ? 1 : b.est;
+        b.hi= b.est>1 ? Math.max(b.est,Math.round(rc*1.15)) : (rc>=1.6 && (b.eR>=1.25 || b.fill<.5)) || (b.eR>=1.6 && rc>=.85) ? 2 : 1;   // un pez más cerca es más grande, pero no más grueso
+      }
       else b.est=Math.max(1, co, ra>=1.45?Math.max(2,Math.round(ra*c)):1, re>=1.6?Math.round(re):1);
-      if(b.est>1 && !fishVar){ const unc=S.fishK?1.15:1.35;
+      if(b.est>1 && !fishVar && !b.refL){ const unc=S.fishK?1.15:1.35;
         b.lo=Math.max(2,Math.min(b.est,Math.round(Math.min(ra*c,re||ra*c)/1.15)));
         b.hi=Math.max(b.est,Math.round(Math.max(ra*c,re)*unc)); }
     }
@@ -1500,6 +1546,10 @@ function updateSummary(force){
     hint.innerHTML='⚪ Cambié a <b>Redondos</b>: la IA general no distingue un montón de pelotas o frutas. Si sobra o falta alguna, toca el centro de una o usa ✏️ Corregir. <button class="btn sm" data-fix="ai">🤖 Volver a IA</button>'; }
   else if(R.info.round && S.mode==='image' && !S.roundR && !editing){
     hint.textContent='👆 ¿Sobra o falta alguna? Toca el centro de una para enseñarme el tamaño exacto, o usa ✏️ Corregir.'; }
+  else if(R.info.water && S.mode==='image' && !editing && R.valid.length){
+    const dud=R.range.hi-R.range.lo;
+    hint.textContent=`💧 Agua de color: separo los peces por su tono, así no cuento reflejos, sombras ni baldosas.${dud?` ${dud} se ve${dud>1?'n':''} más grande${dud>1?'s':''} que sus vecinos (¿2 encimados?): rango ${R.range.lo}–${R.range.hi}.`:''} Si sobra o falta alguno, corrígelo con ✏️.`;
+    if(dud) hint.className='hint warn'; }
   else if(R.info.fishVar && S.mode==='image' && !editing && R.valid.length){
     const dud=R.range.hi-R.range.lo;
     hint.textContent= R.clusters||dud ? `🐠 Tamaños distintos: separé ${R.clusters} grupo${R.clusters===1?'':'s'} encimado${R.clusters===1?'':'s'} por su forma y sus ojos${dud?` y hay ${dud} caso${dud>1?'s':''} dudoso${dud>1?'s':''} (rango ${R.range.lo}–${R.range.hi})`:''}. Para afinar: cuenta a mano, escribe el número y toca 🎯 Calibrar, o corrige con ✏️.` : '🐠 Tamaños distintos: cuento cada pez por su forma. Si ves alguno mal, corrígelo con ✏️.';
@@ -1604,7 +1654,8 @@ function updateSummary(force){
       setTile(1,R.valid.length-R.clusters,'Sueltos');
       setTile(2,R.clusters?`${R.clusters} (${R.count-(R.valid.length-R.clusters)-nA})`:'0','Grupos encimados');
       setTile(3,spread?`${lo}–${hi}`:String(R.count),'Rango probable');
-      if(R.info.fishVar) setTile(4,S.fishEl?'Forma (calibrada)':'Forma y ojos','Cómo separa grupos');
+      if(R.info.water) setTile(4,'Tono del agua','Cómo separa los peces');
+      else if(R.info.fishVar) setTile(4,S.fishEl?'Forma (calibrada)':'Forma y ojos','Cómo separa grupos');
       else setTile(4,R.calibrated?'Aprendido':'Automático','Tamaño de uno');
       const rel=spread/Math.max(1,R.count);
       let c='a',t='Confianza alta';
@@ -2063,7 +2114,7 @@ $('#bCal').onclick=()=>{
   const n=+$('#realN').value;
   if(!R||!R.valid.length){ toast('No hay objetos detectados para calibrar'); return; }
   if(!(n>0)){ toast('Escribe cuántos objetos hay realmente'); return; }
-  if(R.info.fish && R.info.fishVar){
+  if(R.info.fish && R.info.fishVar && !R.info.water){
     // peces de tamaños distintos: se busca qué tan "grueso para su largo" debe ser una mancha para valer 2 o más
     let best=null;
     for(let t=1.1;t<=2.21;t+=.05){ const c=R.valid.reduce((a,b)=>a+fishShapeEst(b,t).e,0)+R.adds.length, d=Math.abs(c-n)+Math.abs(t-1.3)*.01;
