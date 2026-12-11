@@ -21,8 +21,13 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin === location.origin && u.pathname.startsWith(new URL('./', self.registration.scope).pathname)) {
-    e.respondWith(fetch(r).then(res => {
-      if (res.ok) { const cp = res.clone(); caches.open(APP).then(c => c.put(r, cp)); }
+    e.respondWith(fetch(r).then(async res => {
+      if (res.ok) {
+        const cp = res.clone();
+        // solo se guarda la app de verdad (no una página de aviso del servidor que la aloja)
+        const html = (res.headers.get('content-type') || '').includes('text/html');
+        if (!html || (await cp.clone().text()).includes('id="segScene"')) caches.open(APP).then(c => c.put(r, cp));
+      }
       return res;
     }).catch(() => caches.open(APP).then(c => c.match(r, { ignoreSearch: true })
       .then(m => m || (r.mode === 'navigate' ? c.match('index.html') : Response.error())))));
