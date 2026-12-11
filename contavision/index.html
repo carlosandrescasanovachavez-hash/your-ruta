@@ -470,7 +470,7 @@ function labelBlobs(m, w, h){
 /* Cuenta "centros" dentro de una mancha con transformada de distancia (separa objetos pegados) */
 /* Fondo local: compensa iluminación desigual y sombras suaves.
    Devuelve un puntaje 0..255 de "cuánto se diferencia del papel" (oscuridad o color). */
-var BG_T=0.30, CH_K=1.6, SOL_T=0.9, SH_MIN=0.05;
+var BG_T=0.30, CH_K=2.2, SOL_T=0.9, SH_MIN=0.05, DUST=0.25;
 function bgScore(d,w,h,info,forceDark){
   const N=w*h, g=new Uint8ClampedArray(N);
   for(let i=0,j=0;i<N;i++,j+=4) g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
@@ -753,7 +753,7 @@ function analyze(img, useEdits){
   const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
   // descarta "polvo": manchas mucho más chicas que el objeto típico
   const ref0=S.refFrac? S.refFrac*N : median(valid.map(b=>b.area));
-  for(let i=valid.length-1;i>=0;i--) if(valid[i].area<0.25*ref0) valid.splice(i,1);
+  for(let i=valid.length-1;i>=0;i--) if(valid[i].area<DUST*ref0) valid.splice(i,1);
   let flat=[];
   if(S.mode==='image' && S.flat && S.scene!=='paint' && valid.length){
     let dk=info.dk; if(!dk){ const tmp={}; bgScore(d,w,h,tmp,true); dk=tmp.dk; }
@@ -1294,6 +1294,7 @@ function openPhoto(file){
   img.onload=()=>{
     if(rec) rec.stop();
     stopCam(); stopVid(); src='photo'; frozen=false; resetEdits();
+    if(S.mode==='line'){ S.mode='image'; resetLine(); saveCfg(); syncUI(); toast('Cambié a «Objetos en la imagen»: el cruce de línea es para video'); }
     still={el:img,w:img.naturalWidth,h:img.naturalHeight};
     $('#empty').style.display='none'; $('#bFreeze').hidden=true; setPill('still','Foto');
     syncSourceUI(); reprocessStill();
