@@ -1030,7 +1030,34 @@ function finishFrame(){
   if(R.info.ai && live) aiTrack(R);
   else if(S.mode==='line' && live) updateTracks(R);
   else if(live){ liveHist.push(R.count); if(liveHist.length>9) liveHist.shift(); }
+  if(R.info.ai && still && !live) roundGuess();
   updateSummary();
+}
+/* Con IA y una foto: si parece un montón de pelotas/frutas (la IA general no sirve para eso), se ofrece ⚪ Redondos */
+let RG={key:null,n:0,ok:false};
+function roundGuess(){
+  const key=still.el; if(RG.key===key) return;
+  RG={key,n:0,ok:false};
+  setTimeout(()=>{
+    if(!still||still.el!==key||!lastImg||S.scene!=='ai') return;
+    const C=houghRound(lastImg.data,lastImg.width,lastImg.height,{}).circles;
+    const ms=C.reduce((a,c)=>a+c.s,0)/Math.max(1,C.length);
+    RG.n=C.length; RG.ok= C.length>=12 && ms>=.45;
+    // la IA casi no ve nada y los círculos son muy claros: se cambia solo a ⚪ Redondos (con botón para volver)
+    if(R && R.info.ai && S.mode==='image' && !E.length && C.length>=20 && ms>=.48){
+      const all=R.valid.concat(R.others);
+      if(all.filter(b=>b.label==='person').length<=2 && all.length<=C.length*.2){
+        S.scene='round'; S.preset='pelotas'; S.roundR=null; RG.auto=key; saveCfg(); syncUI(); resetEdits(); reprocessStill();
+        toast('⚪ Parece un montón de cosas redondas: cambié a Redondos'); return;
+      }
+    }
+    updateSummary(true);
+  },80);
+}
+function roundSuggest(){
+  if(!R||!R.info.ai||!still||RG.key!==still.el||!RG.ok||S.mode!=='image') return 0;
+  const all=R.valid.concat(R.others), persons=all.filter(b=>b.label==='person').length;
+  return persons<=2 && all.length<RG.n*.6 ? RG.n : 0;
 }
 /* Seguimiento en video: cada persona/auto/objeto recibe un número (#1, #2…) y se cuenta UNA sola vez,
    aunque aparezca en muchos cuadros. También detecta cuándo cruza la línea. */
@@ -1315,7 +1342,9 @@ function updateSummary(force){
   if(R.info.needPick){ hint.textContent='👆 Toca un objeto en la imagen para elegir su color.'; hint.className='hint warn'; }
   else if(editing){ hint.textContent='✏️ Modo corrección activo: toca la imagen.'; }
   else if(R.info.lowContrast){ hint.textContent='⚠️ Poco contraste: usa un fondo liso de color opuesto al objeto y luz pareja.'; hint.className='hint warn'; }
-  else if(S.mode==='line' && !isLiveSrc()){ hint.textContent='El cruce de línea funciona con video: en vivo (📹) o un video de la galería.'; hint.className='hint warn'; }
+  else if(S.mode==='line' && !isLiveSrc()){ hint.innerHTML='El cruce de línea es para video (en vivo 📹 o de la galería). Con una foto: <button class="btn sm" data-fix="image">📸 Contar la imagen</button>'; hint.className='hint warn'; }
+  else if(roundSuggest() && !editing){
+    hint.innerHTML=`⚪ Esto parece un <b>montón de cosas redondas</b> (pelotas, frutas…). La IA general se confunde con eso; con <b>⚪ Redondos</b> cuento <b>${RG.n}</b>. <button class="btn sm" data-fix="round">⚪ Contar redondos</button>`; hint.className='hint warn'; }
   else if(R.info.ai && S.mode==='image' && !R.valid.length && !R.adds.length){
     hint.innerHTML = R.others.length ? `Veo ${R.others.length} objeto${R.others.length>1?'s':''}, pero ninguno es del tipo elegido. <button class="btn sm" data-fix="all">Contar todo</button>`
       : 'No reconozco objetos aquí. La IA conoce 80 tipos comunes. ¿Un montón de pelotas o frutas? <button class="btn sm" data-fix="round">⚪ Redondos</button> ¿Piedras o semillas? <button class="btn sm" data-fix="real">📄 Fondo liso</button>'; hint.className='hint warn'; }
@@ -1325,6 +1354,8 @@ function updateSummary(force){
     hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (¿?). Congela la imagen para revisarlos.`; }
   else if(R.info.round && S.mode==='image' && !R.valid.length && !R.adds.length){
     hint.innerHTML='No encontré formas redondas. Toca el centro de una para enseñarme su tamaño, o prueba <button class="btn sm" data-fix="ai">🤖 IA</button>'; hint.className='hint warn'; }
+  else if(R.info.round && S.mode==='image' && still && RG.auto===still.el && !editing){
+    hint.innerHTML='⚪ Cambié a <b>Redondos</b>: la IA general no distingue un montón de pelotas o frutas. Si sobra o falta alguna, toca el centro de una o usa ✏️ Corregir. <button class="btn sm" data-fix="ai">🤖 Volver a IA</button>'; }
   else if(R.info.round && S.mode==='image' && !S.roundR && !editing){
     hint.textContent='👆 ¿Sobra o falta alguna? Toca el centro de una para enseñarme el tamaño exacto, o usa ✏️ Corregir.'; }
   else if(!R.info.ai && !R.info.round && S.mode==='image' && (R.cover>30 || R.valid.some(b=>b.rel>12))){
@@ -1816,7 +1847,8 @@ $('#hint').addEventListener('click',e=>{ const b=e.target.closest('[data-fix]');
   const f=b.dataset.fix;
   if(f==='paint'){ S.scene='paint'; saveCfg(); syncUI(); reprocessStill(); toast('🎨 Modo pintura o dibujo'); }
   else if(f==='ai'){ S.scene='ai'; if(PRESETS[S.preset].scene!=='ai') S.preset='objetos'; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); loadAI(); reprocessStill(); }
-  else if(f==='round'){ S.scene='round'; S.preset='pelotas'; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
+  else if(f==='image'){ S.mode='image'; resetLine(); saveCfg(); syncUI(); syncSourceUI(); reprocessStill(); }
+  else if(f==='round'){ S.scene='round'; S.preset='pelotas'; S.roundR=null; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
   else if(f==='real'){ S.scene='real'; if(PRESETS[S.preset].scene==='ai'||PRESETS[S.preset].scene==='round') S.preset='piedras'; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
   else if(f==='all'){ S.aiOnly=null; if(PRESETS[S.preset].only) S.preset='objetos'; saveCfg(); syncUI(); liveHist=[]; reprocessStill(); }
   else if(f==='retry'){ AI.st='off'; loadAI(); } });

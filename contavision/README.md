@@ -19,6 +19,8 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
   - **⚪ Redondos · montón**: para pelotas, frutas, monedas o tapas amontonadas, aunque se toquen y el
     fondo sea desordenado. Busca formas circulares de un mismo tamaño (sin IA, funciona sin internet).
     **Toca una** para enseñarle el tamaño exacto; *↺ Tamaño automático* vuelve a calcularlo solo.
+    Si con IA se abre una foto de un montón de cosas redondas que la IA no distingue, la app cambia sola a
+    este modo (con un botón para volver a IA).
   - **📄 Fondo liso**: para piedras, semillas o piezas sobre una hoja blanca; usa la sombra para ignorar
     dibujos y manchas. Si la imagen no tiene un fondo liso, la app lo avisa y ofrece pasar a IA.
   - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
