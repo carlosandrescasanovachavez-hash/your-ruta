@@ -29,6 +29,12 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
       **Toca un alevín suelto** para enseñarle el tamaño de uno. Para más precisión, cuenta a mano los de
       una foto y usa **🎯 Calibrar**: la app aprende cuánto se enciman en tu bandeja y lo aplica a las fotos
       siguientes. También sirve con **Cruce de línea** para alevines que pasan por un canal.
+    - **🐠 Salmones**: para peces vistos de costado en un estanque claro. Si los peces se ven de tamaños
+      distintos (unos más cerca que otros), el tamaño no sirve para saber cuántos hay en un grupo; la app
+      los separa por **forma** (dos encimados se ven más gruesos para su largo; uno detrás de otro, más
+      largos y delgados) y, si la foto está nítida, por sus **ojos** (de costado cada pez muestra uno).
+      Los casos dudosos entran en el rango probable. **🎯 Calibrar** con un conteo a mano ajusta cuándo
+      una mancha vale más de un pez en tu estanque.
   - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
 - **Formato de conteo**:
   - números en orden de lectura (filas de arriba a abajo, de izquierda a derecha); un cúmulo muestra

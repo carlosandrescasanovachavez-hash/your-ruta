@@ -223,6 +223,8 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       </div>
       <div class="note" data-only="ai">Reconoce 80 tipos de objetos comunes (personas, animales, vehículos, sillas, mesas, botellas, tazas, frutas, celulares…). Toca un tipo en el resumen para contar <b>solo ese</b>. No reconoce piedras, semillas ni piezas: para eso usa <b>📄 Fondo liso</b>. Para un montón de pelotas, frutas o monedas usa <b>⚪ Redondos</b>.</div>
       <div class="note" data-only="real">Para objetos sobre una hoja blanca o un fondo liso (piedras, semillas, piezas), con luz de lado.</div>
+      <div class="note" id="fishTip2" hidden>🐠 <b>Para salmones en estanque:</b> foto de costado contra el fondo claro, bien enfocada (que se vean los ojos) y sin brillo en el vidrio.
+        Si son de tamaños distintos, separo los encimados por su <b>forma</b> (dos juntos se ven más gruesos para su largo) y por sus <b>ojos</b>. Para afinar con tu estanque: cuenta a mano una foto, escribe el número y toca <b>🎯 Calibrar</b>.</div>
       <div class="note" id="fishTip" hidden>🐟 <b>Para alevines:</b> bandeja blanca con poca agua, foto desde arriba y bien de frente, luz pareja sin reflejos. Mientras más separados, más exacto.
         <b>Toca un alevín que esté solo</b> para enseñarme su tamaño; así estimo cuántos hay en cada grupo encimado. Para máxima precisión, cuenta a mano los de una foto, escribe el número y toca <b>🎯 Calibrar</b> (más abajo).</div>
       <div class="note" data-only="round">Para pelotas, frutas, monedas o tapas <b>amontonadas</b>, aunque se toquen y el fondo sea desordenado: busca formas redondas de un mismo tamaño. <b>Toca una</b> en la imagen para enseñarme su tamaño.</div>
@@ -377,11 +379,11 @@ const PRESETS = {
   piedras:  {name:'Piedras',   emoji:'🪨', scene:'real', det:'auto'},
   manzanas: {name:'Manzanas',  emoji:'🍎', scene:'real', det:'color', pick:{h:2,s:.7,v:.7}},
   cerezas:  {name:'Cerezas',   emoji:'🍒', scene:'real', det:'color', pick:{h:352,s:.75,v:.45}},
-  salmones: {name:'Salmones',  emoji:'🐠', scene:'real', det:'dark'},
+  salmones: {name:'Salmones',  emoji:'🐠', scene:'real', det:'auto', fish:true},
   figuras:  {name:'Figuras',   emoji:'🎨', scene:'paint', det:'auto'}
 };
 const DEF = {cfgv:2, preset:'objetos', mode:'image', scene:'ai', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
-  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null, fishK:null};
+  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:60, aiOnly:null, aiTiles:false, roundR:null, fishK:null, fishEl:null};
 const saved0 = load('contavision_cfg', {});
 if(saved0.cfgv!==2 && saved0.cfgv!==3 && saved0.cfgv!==4){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
 if(saved0.cfgv!==4) delete saved0.aiThr;                                                 // exigencia normal 60%
@@ -774,6 +776,90 @@ function countLabel(n){
   return PRESETS[S.preset].name.toLowerCase();
 }
 
+/* ---------- Peces: cuántos cuerpos hay dentro de una mancha ----------
+   Un pez es una mancha alargada con un solo "lomo" grueso. Dos peces que se tocan o se cruzan dejan
+   dos lomos unidos por una zona delgada. Se mide con la distancia al borde (transformada de distancia). */
+function blobDist(lab,W,b){
+  const bw=b.x1-b.x0+3, bh=b.y1-b.y0+3, D=new Float32Array(bw*bh), INF=1e9; let mx=0;
+  for(let y=0;y<bh;y++) for(let x=0;x<bw;x++){
+    const gx=b.x0+x-1, gy=b.y0+y-1, inside=gx>=b.x0&&gx<=b.x1&&gy>=b.y0&&gy<=b.y1&&lab[gy*W+gx]===b.id;
+    D[y*bw+x]=inside?INF:0; }
+  for(let y=1;y<bh;y++) for(let x=1;x<bw-1;x++){ const i=y*bw+x; if(!D[i]) continue;
+    D[i]=Math.min(D[i],D[i-1]+1,D[i-bw]+1,D[i-bw-1]+1.414,D[i-bw+1]+1.414); }
+  for(let y=bh-2;y>=0;y--) for(let x=bw-2;x>0;x--){ const i=y*bw+x; if(!D[i]) continue;
+    D[i]=Math.min(D[i],D[i+1]+1,D[i+bw]+1,D[i+bw+1]+1.414,D[i+bw-1]+1.414); if(D[i]>mx) mx=D[i]; }
+  return {D,bw,bh,mx};
+}
+function blobShape(lab,W,b){   // ejes principales: qué tan alargada es, su largo y cuánto llena su rectángulo
+  let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
+  for(let y=b.y0;y<=b.y1;y++) for(let x=b.x0;x<=b.x1;x++) if(lab[y*W+x]===b.id){ n++; sx+=x; sy+=y; sxx+=x*x; syy+=y*y; sxy+=x*y; }
+  const mx=sx/n, my=sy/n, cxx=sxx/n-mx*mx, cyy=syy/n-my*my, cxy=sxy/n-mx*my;
+  const tr=cxx+cyy, q=Math.sqrt(Math.max(0,tr*tr/4-(cxx*cyy-cxy*cxy))), l1=tr/2+q, l2=Math.max(0,tr/2-q);
+  const th=.5*Math.atan2(2*cxy,cxx-cyy), ux=Math.cos(th), uy=Math.sin(th), pu=new Float32Array(n), pv=new Float32Array(n);
+  let k=0; for(let y=b.y0;y<=b.y1;y++) for(let x=b.x0;x<=b.x1;x++) if(lab[y*W+x]===b.id){ pu[k]=(x-mx)*ux+(y-my)*uy; pv[k]=-(x-mx)*uy+(y-my)*ux; k++; }
+  pu.sort(); pv.sort(); const at=(a,t)=>a[Math.floor((a.length-1)*t)];
+  const a0=at(pu,.01), len=Math.max(1,at(pu,.99)-a0), wid=Math.max(1,at(pv,.99)-at(pv,.01));
+  // perfil de grosor a lo largo del pez: uno solo tiene un lomo; dos escalonados (cola de uno junto a la cabeza del otro) tienen dos
+  const NB=24, pr=new Float32Array(NB); for(let i=0;i<n;i++){ const j=Math.floor((pu[i]-a0)/len*NB); if(j>=0&&j<NB) pr[j]++; }
+  const sm=pr.map((v,i)=>(2*v+(pr[i-1]||v)+(pr[i+1]||v))/4);
+  let i1=0; for(let i=1;i<NB;i++) if(sm[i]>sm[i1]) i1=i;
+  let h2=0;
+  for(let j=2;j<NB-2;j++){ if(Math.abs(j-i1)<7 || sm[j]<.55*sm[i1] || sm[j]<sm[j-1] || sm[j]<sm[j+1]) continue;
+    let dip=1e9; for(let q=Math.min(i1,j);q<=Math.max(i1,j);q++) dip=Math.min(dip,sm[q]);
+    let ext=0; for(let q=j-4;q<=j+4;q++) if(q>=0&&q<NB&&sm[q]>=.6*sm[j]) ext++;
+    const r=dip/Math.min(sm[i1],sm[j]); if(r<=.72 && ext>=6) h2=Math.max(h2,1-r); }
+  return {el:Math.sqrt(l2/(l1||1)), len, k:b.area/(len*len), fill:b.area/(len*wid), h2};
+}
+function countEyes(d,lab,W,b,T,len){   // ojos: manchitas muy oscuras y redondas; de costado cada pez muestra uno
+  const bw=b.x1-b.x0+1, bh=b.y1-b.y0+1, m=new Uint8Array(bw*bh), st=[], C=[];
+  for(let y=0;y<bh;y++) for(let x=0;x<bw;x++){ const i=(b.y0+y)*W+b.x0+x, j=i*4;
+    if(lab[i]===b.id && ((d[j]*77+d[j+1]*150+d[j+2]*29)>>8)<=T) m[y*bw+x]=1; }
+  const amax=Math.max(6,.012*len*len);
+  for(let i=0;i<m.length;i++){ if(m[i]!==1) continue;
+    let a=0,sx=0,sy=0,x0=1e9,x1=-1,y0=1e9,y1=-1; st.push(i); m[i]=2;
+    while(st.length){ const p=st.pop(), x=p%bw, y=(p/bw)|0; a++; sx+=x; sy+=y; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=bw||yy>=bh) continue; const q=yy*bw+xx; if(m[q]===1){ m[q]=2; st.push(q); } } }
+    const ww=x1-x0+1, hh=y1-y0+1;
+    if(a>=3 && a<=amax && Math.max(ww,hh)<=2.6*Math.min(ww,hh) && a>=.45*ww*hh) C.push({x:sx/a,y:sy/a,a});
+  }
+  const keep=[]; for(const c of C.sort((p,q)=>q.a-p.a)) if(keep.every(k=>Math.hypot(k.x-c.x,k.y-c.y)>.1*len)) keep.push(c);
+  return keep.length;
+}
+function quant(a,t){ if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); return b[Math.min(b.length-1,Math.max(0,Math.round((b.length-1)*t)))]; }
+/* Peces de costado de tamaños distintos: dos encimados o tocándose dejan una mancha más GRUESA para su largo que un pez
+   solo (y que llena bien su rectángulo, a diferencia de un pez curvado). Uno detrás de otro deja dos lomos. */
+function fishShapeEst(b,t){
+  // grueso: más ancho para su largo que un pez solo, sin ser un pez curvado (que deja huecos) ni una mancha chica y redonda
+  const big=b.area>=.45*b.medA, thick= big && b.el<=.6 && b.eR>=t && (b.fill>=.55 || b.tq>=1.3);
+  // cadena: más delgado para su largo que la forma de un pez → uno detrás de otro o escalonados en diagonal
+  const chain= b.area>=.8*b.medA && b.el<=.45 && b.kq<=.8;
+  let e=1; if(thick) e=Math.max(2,Math.round(b.kq)); if(chain) e=Math.max(e,2);
+  // perfil con dos lomos separados por una cintura: uno detrás de otro
+  if(b.h2>=.3) e=Math.max(e,2);
+  e=Math.max(e,b.cs,b.cores||1);
+  let sure= e>1 && (b.eR>=t*1.12 || b.kq<=.72 || b.cs>=2 || (b.cores||1)>=2 || b.h2>=.3);
+  const near= big && b.el<=.6 && ((b.eR>=t*.88 && (b.fill>=.55 || b.tq>=1.15)) || (b.kq<=.86 && b.area>=.7*b.medA));
+  // ojos (si la foto los muestra nítidos): deciden los casos dudosos
+  if(b.eyes!=null){
+    if(e===1 && near && b.eyes>=2 && b.eyes<=3){ e=2; sure=true; }
+    else if(e===2 && !sure && b.eyes===1) e=1;
+    else if(e>=2 && b.eyes>=2 && b.eyes<=e) sure=true;
+  }
+  return {e, lo: e>1 ? (sure?Math.max(2,e-(e>2?1:0)):1) : 1, hi: e>1 ? e+(b.kq>e+.35?1:0) : (near || (b.eyes>=2&&b.eyes<=3) ? 2 : 1)};
+}
+function blobCores(B,lo,peak){   // zonas con distancia ≥ lo que alcanzan ≥ peak = cuerpos
+  const {D,bw,bh}=B, seen=new Uint8Array(D.length), st=[]; let n=0;
+  for(let i=0;i<D.length;i++){
+    if(seen[i]||D[i]<lo) continue;
+    let top=0, sz=0; st.push(i); seen[i]=1;
+    while(st.length){ const p=st.pop(), x=p%bw, y=(p/bw)|0; sz++; if(D[p]>top) top=D[p];
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=bw||yy>=bh) continue;
+        const q=yy*bw+xx; if(!seen[q]&&D[q]>=lo){ seen[q]=1; st.push(q); } } }
+    if(top>=peak && sz>=3) n++;
+  }
+  return Math.max(1,n);
+}
+
 /* ---------- Redondos: pelotas, frutas o monedas amontonadas ----------
    Transformada de Hough guiada por el gradiente de color: cada borde "vota" por el centro del círculo al que pertenecería.
    Funciona aunque los objetos se toquen y el fondo tenga muchos colores. o.r = radio esperado (px) o automático. */
@@ -923,7 +1009,8 @@ function analyze(img, useEdits){
   const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
   // descarta "polvo": manchas mucho más chicas que el objeto típico
   const ref0=S.refFrac? S.refFrac*N : median(valid.map(b=>b.area));
-  for(let i=valid.length-1;i>=0;i--) if(valid[i].area<DUST*ref0) valid.splice(i,1);
+  const dust=fish?.07:DUST;
+  for(let i=valid.length-1;i>=0;i--) if(valid[i].area<dust*ref0) valid.splice(i,1);
   let flat=[];
   if(S.mode==='image' && S.flat && S.scene!=='paint' && !fish && valid.length){
     let dk=info.dk; if(!dk){ const tmp={}; bgScore(d,w,h,tmp,true); dk=tmp.dk; }
@@ -954,6 +1041,23 @@ function analyze(img, useEdits){
 
   let ref, calibrated=false;
   if(S.refFrac){ ref=S.refFrac*N; calibrated=true; } else ref=median(valid.map(b=>b.area))||1;
+  // peces: si los tamaños varían mucho (peces de costado, unos más cerca que otros) la superficie no sirve
+  // para saber cuántos hay en una mancha; se usa la forma (lomos). Si son parejos (bandeja), sirve la superficie.
+  let fishVar=false;
+  if(fish && valid.length>=3){
+    const as=valid.map(b=>b.area).sort((a,c)=>a-c), p70=as[Math.min(as.length-1,Math.floor((as.length-1)*.7+.5))];
+    const low=as.filter(a=>a<=p70), mu=low.reduce((a,c)=>a+c,0)/low.length, cv=Math.sqrt(low.reduce((a,c)=>a+(c-mu)**2,0)/low.length)/mu;
+    fishVar=cv>.25; info.fishVar=fishVar;
+    if(!S.refFrac) ref=fishVar?p70:ref;
+    const Bs=valid.map(b=>(b.B=blobDist(L.lab,w,b)).mx), tD=median(Bs);
+    for(const b of valid){ b.cores=blobCores(b.B,.6*tD,.85*tD); b.cs=blobCores(b.B,.5*b.B.mx,.8*b.B.mx); b.mx=b.B.mx; delete b.B; }
+    if(fishVar){
+      for(const b of valid){ const sh=blobShape(L.lab,w,b); b.el=sh.el; b.fill=sh.fill; b.k=sh.k; b.th=b.mx/sh.len; b.h2=sh.h2; b.len=sh.len; }
+      const el0=quant(valid.map(b=>b.el),.35)||1, k0=quant(valid.map(b=>b.k),.35)||1, th0=median(valid.map(b=>b.th))||1, medA=median(valid.map(b=>b.area));
+      for(const b of valid){ b.eR=b.el/el0; b.kq=b.k/k0; b.tq=b.th/th0; b.medA=medA; }
+      info.el0=el0;
+    }
+  }
   // alevines: la parte más oscura de cada uno (los ojos) casi no se tapa en un grupo encimado → segunda estimación
   let dk=null, refDk=0;
   if(fish && valid.length>=3){
@@ -968,6 +1072,10 @@ function analyze(img, useEdits){
       refDk=median(valid.filter(b=>b.area>ref*.7 && b.area<ref*1.3).map(b=>dk[b.id]).filter(v=>v>0));
       if(refDk<12) dk=null;   // ojos muy chicos en la foto: no son confiables
     }
+    if(fishVar){
+      const Tq=pct(hf,nf,.015); info.eyeT=Tq; info.bgY=bgY;
+      if(Tq<=bgY*.35) for(const b of valid) b.eyes=countEyes(d,lab,w,b,Tq+4,b.len);   // ojos nítidos y bien negros: sirven
+    }
   }
   let count=0, clusters=0, extra=0, totA=0;
   const single=[];
@@ -979,10 +1087,11 @@ function analyze(img, useEdits){
     if(fish){
       // un grupo encimado vale tantos alevines como su superficie / la de uno solo, o como sus ojos / los de uno solo
       // S.fishK: cuánto se enciman en esta bandeja, aprendido al calibrar con un conteo a mano
-      const c=S.fishK||1, ra=b.rel, re= dk&&refDk&&ra>=1.15 ? dk[b.id]/refDk : 0;
+      const c=S.fishK||1, ra=b.rel, re= dk&&refDk&&ra>=1.15 ? dk[b.id]/refDk : 0, co=b.cores||1;
       b.relE=re;
-      b.est=Math.max(1, ra>=1.45?Math.max(2,Math.round(ra*c)):1, re>=1.6?Math.round(re):1);
-      if(b.est>1){ const unc=S.fishK?1.15:1.35;
+      if(fishVar){ const r=fishShapeEst(b,S.fishEl||1.3); b.est=r.e; b.lo=r.lo; b.hi=r.hi; }   // tamaños dispares: manda la forma
+      else b.est=Math.max(1, co, ra>=1.45?Math.max(2,Math.round(ra*c)):1, re>=1.6?Math.round(re):1);
+      if(b.est>1 && !fishVar){ const unc=S.fishK?1.15:1.35;
         b.lo=Math.max(2,Math.min(b.est,Math.round(Math.min(ra*c,re||ra*c)/1.15)));
         b.hi=Math.max(b.est,Math.round(Math.max(ra*c,re)*unc)); }
     }
@@ -997,7 +1106,7 @@ function analyze(img, useEdits){
     count+=b.est; totA+=b.area;
   }
   const auto=count;
-  const range={lo:valid.reduce((a,b)=>a+(b.est>1?b.lo:1),0)+adds.length, hi:valid.reduce((a,b)=>a+(b.est>1?b.hi:1),0)+adds.length};
+  const range={lo:valid.reduce((a,b)=>a+(b.est>1||fish?b.lo:1),0)+adds.length, hi:valid.reduce((a,b)=>a+(b.est>1||fish?b.hi:1),0)+adds.length};
   count+=adds.length;
   const mean=single.reduce((a,b)=>a+b,0)/(single.length||1);
   const sd=Math.sqrt(single.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(single.length||1));
@@ -1391,6 +1500,10 @@ function updateSummary(force){
     hint.innerHTML='⚪ Cambié a <b>Redondos</b>: la IA general no distingue un montón de pelotas o frutas. Si sobra o falta alguna, toca el centro de una o usa ✏️ Corregir. <button class="btn sm" data-fix="ai">🤖 Volver a IA</button>'; }
   else if(R.info.round && S.mode==='image' && !S.roundR && !editing){
     hint.textContent='👆 ¿Sobra o falta alguna? Toca el centro de una para enseñarme el tamaño exacto, o usa ✏️ Corregir.'; }
+  else if(R.info.fishVar && S.mode==='image' && !editing && R.valid.length){
+    const dud=R.range.hi-R.range.lo;
+    hint.textContent= R.clusters||dud ? `🐠 Tamaños distintos: separé ${R.clusters} grupo${R.clusters===1?'':'s'} encimado${R.clusters===1?'':'s'} por su forma y sus ojos${dud?` y hay ${dud} caso${dud>1?'s':''} dudoso${dud>1?'s':''} (rango ${R.range.lo}–${R.range.hi})`:''}. Para afinar: cuenta a mano, escribe el número y toca 🎯 Calibrar, o corrige con ✏️.` : '🐠 Tamaños distintos: cuento cada pez por su forma. Si ves alguno mal, corrígelo con ✏️.';
+    if(dud) hint.className='hint warn'; }
   else if(R.info.fish && S.mode==='image' && !S.refFrac && !editing && R.valid.length){
     hint.textContent='🐟 Toca un alevín que esté solo para enseñarme su tamaño: así cuento bien los que están encimados.'; hint.className='hint warn'; }
   else if(R.info.fish && S.mode==='image' && R.clusters && !editing){
@@ -1489,15 +1602,16 @@ function updateSummary(force){
       if(!live && spread>0) $('#heroBreak').innerHTML += `${$('#heroBreak').innerHTML?'<br>':''}Rango probable: <b>${lo}–${hi}</b> · lo más probable <b>${R.count}</b>`;
       $('#colorsT').textContent=''; $('#colors').innerHTML='';
       setTile(1,R.valid.length-R.clusters,'Sueltos');
-      setTile(2,R.clusters?`${R.clusters} (${R.count-(R.valid.length-R.clusters)-nA})`:'0','Grupos (alevines)');
+      setTile(2,R.clusters?`${R.clusters} (${R.count-(R.valid.length-R.clusters)-nA})`:'0','Grupos encimados');
       setTile(3,spread?`${lo}–${hi}`:String(R.count),'Rango probable');
-      setTile(4,R.calibrated?'Aprendido':'Automático','Tamaño de uno');
+      if(R.info.fishVar) setTile(4,S.fishEl?'Forma (calibrada)':'Forma y ojos','Cómo separa grupos');
+      else setTile(4,R.calibrated?'Aprendido':'Automático','Tamaño de uno');
       const rel=spread/Math.max(1,R.count);
       let c='a',t='Confianza alta';
       if(!R.valid.length && !R.adds.length){c='b';t='Sin detección';}
       else if(R.info.lowContrast){c='b';t='Confianza baja';}
       else if(rel>.12){c='b';t='Confianza baja';}
-      else if(rel>.03 || (!R.calibrated && R.clusters)){c='m';t='Confianza media';}
+      else if(rel>.03 || (!R.calibrated && !S.fishEl && R.clusters)){c='m';t='Confianza media';}
       else if(nA||nR){c='a';t='Revisado a mano';}
       conf.className='conf '+c; conf.textContent=t;
       drawHisto(); return;
@@ -1869,7 +1983,8 @@ function bindRange(id,key){
 }
 function syncUI(){
   document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'&&(S.scene==='real'||S.scene==='paint')?' d-color':''}`;
-  $('#fishTip').hidden=!(PRESETS[S.preset].fish && S.scene==='real');
+  $('#fishTip').hidden=!(S.preset==='alevines' && S.scene==='real');
+  $('#fishTip2').hidden=!(S.preset==='salmones' && S.scene==='real');
   $('#vRoundR').textContent=S.roundR?'aprendido (toca otra para cambiarlo)':'automático (toca una para enseñármelo)';
   $('#aiThr').value=S.aiThr; $('#vAiThr').textContent=S.aiThr+'%'; $('#aiTiles').checked=S.aiTiles;
   for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir']])
@@ -1883,7 +1998,7 @@ function syncUI(){
   $('#linePos').value=S.linePos; $('#vLine').textContent=S.linePos+'%';
   $('#split').checked=S.split; $('#flat').checked=S.flat;
   $('#swatch').style.background=S.pick?`hsl(${S.pick.h} ${Math.round(S.pick.s*100)}% ${Math.round(25+S.pick.v*35)}%)`:'transparent';
-  $('#calNote').textContent=S.fishK?`✅ Calibrado para alevines: los grupos encimados valen ×${S.fishK.toFixed(2)}. Recalibra si cambias de bandeja, de cámara o de tamaño de alevín.`:S.refFrac?'✅ Calibrado: la app usa el tamaño aprendido de un objeto. Recalibra si cambias la distancia de la cámara.':'Cuenta a mano una muestra, escribe el número real y toca Calibrar: la app aprende el tamaño de un objeto y separa mejor los cúmulos.';
+  $('#calNote').textContent=S.fishEl?`✅ Calibrado para peces de tamaños distintos (exigencia de grosor ×${S.fishEl.toFixed(2)}). Recalibra si cambias de estanque o de cámara.`:S.fishK?`✅ Calibrado para alevines: los grupos encimados valen ×${S.fishK.toFixed(2)}. Recalibra si cambias de bandeja, de cámara o de tamaño de alevín.`:S.refFrac?'✅ Calibrado: la app usa el tamaño aprendido de un objeto. Recalibra si cambias la distancia de la cámara.':'Cuenta a mano una muestra, escribe el número real y toca Calibrar: la app aprende el tamaño de un objeto y separa mejor los cúmulos.';
   $('#heroEmoji').textContent=PRESETS[S.preset].emoji;
   $('#empty .big-ico').textContent=PRESETS[S.preset].emoji;
 }
@@ -1948,6 +2063,16 @@ $('#bCal').onclick=()=>{
   const n=+$('#realN').value;
   if(!R||!R.valid.length){ toast('No hay objetos detectados para calibrar'); return; }
   if(!(n>0)){ toast('Escribe cuántos objetos hay realmente'); return; }
+  if(R.info.fish && R.info.fishVar){
+    // peces de tamaños distintos: se busca qué tan "grueso para su largo" debe ser una mancha para valer 2 o más
+    let best=null;
+    for(let t=1.1;t<=2.21;t+=.05){ const c=R.valid.reduce((a,b)=>a+fishShapeEst(b,t).e,0)+R.adds.length, d=Math.abs(c-n)+Math.abs(t-1.3)*.01;
+      if(!best||d<best.d) best={t,c,d}; }
+    if(best.c!==n) toast(best.c<n?`Lo más que puedo separar son ${best.c}: toca ✏️ Corregir y agrega los que falten`:`Lo menos que puedo contar son ${best.c}: toca ✏️ Corregir y quita lo que sobre`);
+    else toast('Calibrado ✓ la app aprendió cuándo una mancha es más de un pez');
+    if(best.c===n || Math.abs(best.t-1.3)>.01){ S.fishEl=+best.t.toFixed(2); saveCfg(); syncUI(); reprocessStill(); }
+    return;
+  }
   if(R.info.fish){
     // alevines: los sueltos valen 1; se aprende cuánto se enciman los grupos (multiplicador de los grupos)
     const ns=R.valid.filter(b=>b.rel<1.45).length, sr=R.valid.filter(b=>b.rel>=1.45).reduce((a,b)=>a+b.rel,0);
@@ -1961,7 +2086,7 @@ $('#bCal').onclick=()=>{
   S.refFrac=tot/n/(R.w*R.h); saveCfg(); syncUI(); reprocessStill();
   toast(`Calibrado con ${n} objetos ✓`);
 };
-$('#bUncal').onclick=()=>{ S.refFrac=null; S.fishK=null; saveCfg(); syncUI(); reprocessStill(); };
+$('#bUncal').onclick=()=>{ S.refFrac=null; S.fishK=null; S.fishEl=null; saveCfg(); syncUI(); reprocessStill(); };
 $('#bSave').onclick=saveRecord;
 $('#bCsv').onclick=exportCsv;
 $('#bClear').onclick=()=>{ if(confirm('¿Borrar todo el historial?')){ H=[]; save('contavision_hist',H); renderHist(); } };
