@@ -6,9 +6,15 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
 ## Qué hace
 
 - **Contar objetos en una imagen**: foto, galería, cámara en vivo o un cuadro pausado de un video.
-- **Objetos reales o pintura/dibujo**: con *Objetos reales* la app usa la sombra para ignorar dibujos
-  y manchas; con *🎨 Pintura o dibujo* cuenta figuras pintadas, dibujadas, impresas o en pantalla.
-  Si la app detecta que es una pintura, ofrece cambiar de modo con un botón.
+- **Tres formas de reconocer** (en *¿Qué hay en la imagen?*):
+  - **🤖 IA · cualquier lugar** (predeterminado): un detector de objetos que corre en el propio teléfono
+    (MediaPipe, EfficientDet-Lite2) reconoce 80 tipos comunes: personas, animales, vehículos, sillas,
+    mesas, botellas, tazas, frutas, celulares… Muestra un cuadro y el nombre de cada uno, el desglose
+    **por tipo** (toca un tipo para contar solo ese) y los **dudosos** con cuadro punteado `?`, que se
+    suman con un toque en *✏️ Corregir*. Se descarga la primera vez (unos 20 MB) y luego queda en caché.
+  - **📄 Fondo liso**: para piedras, semillas o piezas sobre una hoja blanca; usa la sombra para ignorar
+    dibujos y manchas. Si la imagen no tiene un fondo liso, la app lo avisa y ofrece pasar a IA.
+  - **🎨 Pintura**: cuenta figuras pintadas, dibujadas, impresas o en pantalla.
 - **Formato de conteo**:
   - números en orden de lectura (filas de arriba a abajo, de izquierda a derecha); un cúmulo muestra
     los números que abarca (p. ej. `5–7`);

@@ -37,12 +37,13 @@ header p{margin:0;font-size:12px;color:var(--mut)}
 
 main{max-width:1200px;margin:0 auto;padding:8px 12px 30px;display:grid;gap:14px;grid-template-columns:1fr}
 @media(min-width:960px){main{grid-template-columns:1.35fr 1fr;align-items:start}.col2{position:sticky;top:10px}}
+@media(max-width:959px){main>.col1,main>.col2{display:contents}#camCard{order:1}#hero{order:2}#cfg{order:3}#histCard{order:4}}
 .card{background:var(--glass);border:1px solid var(--brd);border-radius:20px;padding:14px;
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .col1,.col2{display:grid;gap:14px;min-width:0}
 
 /* visor */
-.viewer{position:relative;border-radius:18px;overflow:hidden;background:#020b13;aspect-ratio:4/3;max-height:62vh;width:100%}
+.viewer{position:relative;border-radius:18px;overflow:hidden;background:#020b13;aspect-ratio:4/3;max-height:72vh;width:100%}
 #view{width:100%;height:100%;display:block;touch-action:manipulation}
 .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
 .empty .big-ico{font-size:52px;animation:float 3s ease-in-out infinite}
@@ -115,10 +116,12 @@ input[type=range]{width:100%;accent-color:#22d3ee}
 details{border-top:1px solid rgba(255,255,255,.08);margin-top:12px;padding-top:10px}
 summary{cursor:pointer;font-size:13px;color:#bfe7fb}
 [data-only]{display:none}
-body.m-image [data-only~=image],body.m-line [data-only~=line],body.d-color [data-only~=color],body.s-paint [data-only~=paint]{display:block}
-body.m-image .toggle[data-only~=image]{display:flex}
-body.d-color [data-hide~=color],body.s-paint [data-hide~=paint]{display:none}
-body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
+body.m-image [data-only~=image],body.m-line [data-only~=line],body.d-color [data-only~=color],body.s-paint [data-only~=paint],body.s-ai [data-only~=ai]{display:block}
+body.m-image .toggle[data-only~=image],body.s-ai .toggle[data-only~=ai]{display:flex}
+body.d-color [data-hide~=color],body.s-paint [data-hide~=paint],body.s-ai [data-hide~=ai]{display:none!important}
+button.cchip{cursor:pointer;color:inherit;font:inherit}
+.cchip.on{border-color:#22d3ee;background:rgba(34,211,238,.28)}
+.seg.three button{font-size:12.5px;padding:9px 4px}
 
 /* corrección manual */
 .editbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:10px;border-radius:14px;
@@ -171,7 +174,7 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
 
 <main>
  <div class="col1">
-  <section class="card">
+  <section class="card" id="camCard">
     <div class="viewer" id="viewer">
       <canvas id="view"></canvas>
       <div class="empty" id="empty">
@@ -182,7 +185,7 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
           <button class="btn" data-act="cam">📹 En vivo</button>
           <button class="btn" data-act="photo">🖼️ Galería</button>
         </div>
-        <p>Objetos reales: ponlos sobre una hoja blanca (o un fondo liso de color opuesto) con luz de lado; la sombra le permite a la app distinguirlos de un dibujo.<br>¿Una pintura o dibujo? Elige <b>🎨 Pintura o dibujo</b> abajo.</p>
+        <p><b>🤖 IA</b>: apunta a cualquier lugar y reconoce personas, sillas, botellas, frutas, autos, animales y más.<br>Para piedras, semillas o piezas usa <b>📄 Fondo liso</b> (sobre una hoja blanca).</p>
       </div>
     </div>
     <div class="toolbar">
@@ -211,10 +214,18 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
 
     <div class="ctl">
       <h2 style="margin-top:6px">¿Qué hay en la imagen?</h2>
-      <div class="seg" id="segScene">
-        <button data-v="real" class="on">🪨 Objetos reales</button>
-        <button data-v="paint">🎨 Pintura o dibujo</button>
+      <div class="seg three" id="segScene">
+        <button data-v="ai" class="on">🤖 IA · cualquier lugar</button>
+        <button data-v="real">📄 Fondo liso</button>
+        <button data-v="paint">🎨 Pintura</button>
       </div>
+      <div class="note" data-only="ai">Reconoce 80 tipos de objetos comunes (personas, animales, vehículos, sillas, mesas, botellas, tazas, frutas, celulares…). Toca un tipo en el resumen para contar <b>solo ese</b>. No reconoce piedras, semillas ni piezas: para eso usa <b>📄 Fondo liso</b>.</div>
+      <div class="note" data-only="real">Para objetos sobre una hoja blanca o un fondo liso (piedras, semillas, piezas), con luz de lado.</div>
+      <div class="ctl" data-only="ai">
+        <label>Seguridad mínima de la IA <em id="vAiThr"></em></label>
+        <input type="range" id="aiThr" min="15" max="85" step="5">
+      </div>
+      <div class="toggle" data-only="ai"><span>🔎 Buscar objetos pequeños en fotos (más lento, puede confundirse más)</span><input type="checkbox" id="aiTiles"></div>
       <div class="note" data-only="paint">Cuenta figuras pintadas, dibujadas, impresas o en una pantalla: no exige sombra. Si el fondo tiene muchos colores, usa <b>Por color</b> y toca una de las figuras.</div>
     </div>
 
@@ -227,7 +238,7 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
       <div class="note" data-only="line">Cuenta cada objeto que cruza la línea en el video (en vivo o un video de la galería). Pensado para pasar piedras (o peces) por un canal frente a la cámara fija.</div>
     </div>
 
-    <div class="ctl">
+    <div class="ctl" data-hide="ai">
       <h2 style="margin-top:6px">Cómo detectar</h2>
       <div class="seg" id="segDet">
         <button data-v="auto" class="on">Auto</button>
@@ -237,24 +248,24 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
       </div>
     </div>
 
-    <div class="ctl" data-only="color">
+    <div class="ctl" data-only="color" data-hide="ai">
       <label>Color elegido <span>toca un objeto en la imagen <span class="sw" id="swatch"></span></span></label>
       <label style="margin-top:8px">Tolerancia de color <em id="vTol"></em></label>
       <input type="range" id="tol" min="5" max="60" step="1">
     </div>
-    <div class="ctl" data-hide="color">
+    <div class="ctl" data-hide="color ai">
       <label>Sensibilidad <em id="vSens"></em></label>
       <input type="range" id="sens" min="-40" max="40" step="1">
     </div>
-    <div class="ctl">
+    <div class="ctl" data-hide="ai">
       <label>Tamaño mínimo (ignora polvo/ruido) <em id="vMin"></em></label>
       <input type="range" id="minA" min="0" max="100" step="1">
     </div>
 
-    <div class="toggle" data-only="image" data-hide="paint"><span>Ignorar dibujos y manchas planas (el objeto debe tener sombra)</span><input type="checkbox" id="flat"></div>
-    <div class="toggle" data-only="image"><span>Separar objetos pegados (por forma y tamaño)</span><input type="checkbox" id="split"></div>
+    <div class="toggle" data-only="image" data-hide="paint ai"><span>Ignorar dibujos y manchas planas (el objeto debe tener sombra)</span><input type="checkbox" id="flat"></div>
+    <div class="toggle" data-only="image" data-hide="ai"><span>Separar objetos pegados (por forma y tamaño)</span><input type="checkbox" id="split"></div>
 
-    <div data-only="image">
+    <div data-only="image" data-hide="ai">
       <div class="calib">
         <input type="number" id="realN" min="1" inputmode="numeric" placeholder="N real">
         <button class="btn sm" id="bCal">🎯 Calibrar</button>
@@ -284,7 +295,7 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bReset">↺ Reiniciar conteo</button></div>
     </div>
 
-    <details>
+    <details data-hide="ai">
       <summary>Ajustes avanzados</summary>
       <div class="ctl">
         <label>Limpieza (separa objetos que apenas se tocan) <em id="vClean"></em></label>
@@ -312,7 +323,7 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
       <div class="tile"><b id="t3">–</b><span id="t3l">Cobertura del área</span></div>
       <div class="tile"><b id="t4">–</b><span id="t4l">Variación de tamaño</span></div>
     </div>
-    <div class="histo" data-only="image">
+    <div class="histo" data-only="image" data-hide="ai">
       <canvas id="histo"></canvas>
       <small>Distribución de tamaños (1× = tamaño de un objeto). Ámbar = cúmulos.</small>
     </div>
@@ -322,7 +333,7 @@ body.m-image.s-paint .toggle[data-hide~=paint]{display:none}
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="histCard">
     <h2>Historial</h2>
     <div class="htot"><span id="hCount">0 registros</span><span>Total <b id="hTotal">0</b></span></div>
     <div class="hist" id="hist"></div>
@@ -347,17 +358,21 @@ const $$ = s => [...document.querySelectorAll(s)];
 
 /* ---------- Estado ---------- */
 const PRESETS = {
-  piedras:  {name:'Piedras',  emoji:'🪨', det:'auto'},
-  manzanas: {name:'Manzanas', emoji:'🍎', det:'color', pick:{h:2,s:.7,v:.7}},
-  cerezas:  {name:'Cerezas',  emoji:'🍒', det:'color', pick:{h:352,s:.75,v:.45}},
-  salmones: {name:'Salmones', emoji:'🐟', det:'dark'},
-  figuras:  {name:'Figuras',  emoji:'🎨', det:'auto', scene:'paint'},
-  otro:     {name:'Objetos',  emoji:'🔹', det:'auto'}
+  objetos:  {name:'Objetos',   emoji:'🔍', scene:'ai'},
+  personas: {name:'Personas',  emoji:'🧍', scene:'ai', only:['person']},
+  vehiculos:{name:'Vehículos', emoji:'🚗', scene:'ai', only:['car','truck','bus','motorcycle','bicycle']},
+  piedras:  {name:'Piedras',   emoji:'🪨', scene:'real', det:'auto'},
+  manzanas: {name:'Manzanas',  emoji:'🍎', scene:'real', det:'color', pick:{h:2,s:.7,v:.7}},
+  cerezas:  {name:'Cerezas',   emoji:'🍒', scene:'real', det:'color', pick:{h:352,s:.75,v:.45}},
+  salmones: {name:'Salmones',  emoji:'🐟', scene:'real', det:'dark'},
+  figuras:  {name:'Figuras',   emoji:'🎨', scene:'paint', det:'auto'}
 };
-const DEF = {preset:'piedras', mode:'image', scene:'real', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
-  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any'};
-const S = Object.assign({}, DEF, load('contavision_cfg', {}));
-if(!PRESETS[S.preset]) S.preset='piedras';
+const DEF = {cfgv:2, preset:'objetos', mode:'image', scene:'ai', det:'auto', sens:0, tol:18, minV:31, clean:1, border:3,
+  split:true, flat:true, refFrac:null, pick:null, lineOri:'v', linePos:50, dir:'any', aiThr:35, aiOnly:null, aiTiles:false};
+const saved0 = load('contavision_cfg', {});
+if(saved0.cfgv!==2){ delete saved0.scene; delete saved0.preset; }   // versiones anteriores: empezar con IA
+const S = Object.assign({}, DEF, saved0, {cfgv:2});
+if(!PRESETS[S.preset]) S.preset='objetos';
 let src = null;           // 'cam' | 'video' (archivo) | 'photo'
 const isLiveSrc = () => src==='cam' || src==='video';
 let E = [], EH = [], editing = false;   // correcciones manuales {t:'add'|'del'|'inc', x, y} (0..1)
@@ -591,6 +606,120 @@ function sampleColor(d,w,h,x,y,r){
   return n?[rs/n,gs/n,bs/n]:[128,128,128];
 }
 
+/* ---------- IA: detector de objetos (MediaPipe, corre en el teléfono) ---------- */
+const MP_VER='0.10.14';
+const MP_BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const MP_MODEL='https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/1/efficientdet_lite2.tflite';
+const AI={st:'off', det:null, ms:0};
+const tileCv=document.createElement('canvas'), tctx=tileCv.getContext('2d');
+const COCO_ES={person:'persona',bicycle:'bicicleta',car:'auto',motorcycle:'moto',airplane:'avión',bus:'bus',train:'tren',truck:'camión',
+  boat:'bote','traffic light':'semáforo','fire hydrant':'grifo','stop sign':'señal pare','parking meter':'parquímetro',bench:'banca',
+  bird:'pájaro',cat:'gato',dog:'perro',horse:'caballo',sheep:'oveja',cow:'vaca',elephant:'elefante',bear:'oso',zebra:'cebra',giraffe:'jirafa',
+  backpack:'mochila',umbrella:'paraguas',handbag:'cartera',tie:'corbata',suitcase:'maleta',frisbee:'frisbee',skis:'esquís',snowboard:'snowboard',
+  'sports ball':'pelota',kite:'volantín','baseball bat':'bate','baseball glove':'guante',skateboard:'skate',surfboard:'tabla de surf',
+  'tennis racket':'raqueta',bottle:'botella','wine glass':'copa',cup:'taza',fork:'tenedor',knife:'cuchillo',spoon:'cuchara',bowl:'bol',
+  banana:'plátano',apple:'manzana',sandwich:'sándwich',orange:'naranja',broccoli:'brócoli',carrot:'zanahoria','hot dog':'completo',
+  pizza:'pizza',donut:'dona',cake:'torta',chair:'silla',couch:'sofá','potted plant':'planta',bed:'cama','dining table':'mesa',toilet:'WC',
+  tv:'tele',laptop:'notebook',mouse:'mouse',remote:'control remoto',keyboard:'teclado','cell phone':'celular',microwave:'microondas',
+  oven:'horno',toaster:'tostador',sink:'lavaplatos',refrigerator:'refrigerador',book:'libro',clock:'reloj',vase:'florero',scissors:'tijeras',
+  'teddy bear':'peluche','hair drier':'secador','toothbrush':'cepillo de dientes'};
+const PL_IRR={avión:'aviones',camión:'camiones',volantín:'volantines',sándwich:'sándwiches',bus:'buses',esquís:'esquís',tijeras:'tijeras',
+  WC:'WC',mouse:'mouse',paraguas:'paraguas',microondas:'microondas',snowboard:'snowboards',frisbee:'frisbees',skate:'skates',notebook:'notebooks',
+  'control remoto':'controles remotos','señal pare':'señales pare'};
+const esName=l=>COCO_ES[l]||l;
+function pl(s,n){
+  if(n===1) return s;
+  if(PL_IRR[s]) return PL_IRR[s];
+  const i=s.indexOf(' '); if(i>0) return pl(s.slice(0,i),2)+s.slice(i);
+  if(/[aeiouáéíóú]$/.test(s)) return s+'s';
+  if(/z$/.test(s)) return s.slice(0,-1)+'ces';
+  return s+'es';
+}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+async function loadAI(){
+  if(AI.st==='loading'||AI.st==='ready') return;
+  AI.st='loading'; updateSummary(true);
+  try{
+    const {FilesetResolver,ObjectDetector}=await import(`${MP_BASE}/vision_bundle.mjs`);
+    const files=await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+    const opts=d=>({baseOptions:{modelAssetPath:MP_MODEL,delegate:d},runningMode:'IMAGE',maxResults:100,scoreThreshold:0.15});
+    try{ AI.det=await ObjectDetector.createFromOptions(files,opts('GPU')); }
+    catch(e){ AI.det=await ObjectDetector.createFromOptions(files,opts('CPU')); }
+    AI.st='ready'; toast('🤖 IA lista');
+  }catch(e){
+    console.error(e); AI.st='error';
+    toast('No se pudo cargar la IA. Revisa tu conexión a internet e intenta de nuevo.');
+  }
+  updateSummary(true); reprocessStill();
+}
+const inBox=(b,x,y)=>x>=b.box.x&&x<=b.box.x+b.box.w&&y>=b.box.y&&y<=b.box.y+b.box.h;
+function boxAt(list,x,y){ let best=null; for(const b of list) if(inBox(b,x,y)&&(!best||b.area<best.area)) best=b; return best; }
+/* Detecta en la imagen completa y, en fotos, también en 4 recortes (encuentra objetos chicos); une duplicados */
+function aiDetect(w,h,tiles){
+  const out=[], t0=performance.now();
+  const push=(d,ox,oy,cut)=>{ const c=d.categories&&d.categories[0]; if(!c) return; const b=d.boundingBox;
+    const x=ox+b.originX, y=oy+b.originY, bw=b.width, bh=b.height, e=3;
+    if(cut && ((cut.l&&x<ox+e)||(cut.t&&y<oy+e)||(cut.r&&x+bw>cut.x1-e)||(cut.b&&y+bh>cut.y1-e))) return;  // cortado por el recorte
+    out.push({x:Math.max(0,x),y:Math.max(0,y),w:Math.min(bw,w-Math.max(0,x)),h:Math.min(bh,h-Math.max(0,y)),label:c.categoryName,score:c.score}); };
+  for(const d of AI.det.detect(work).detections) push(d,0,0,null);
+  if(tiles){
+    const tw=Math.round(w*.6), th=Math.round(h*.6);
+    if(tileCv.width!==tw||tileCv.height!==th){ tileCv.width=tw; tileCv.height=th; }
+    for(const ty of [0,h-th]) for(const tx of [0,w-tw]){
+      tctx.drawImage(work,tx,ty,tw,th,0,0,tw,th);
+      for(const d of AI.det.detect(tileCv).detections) push(d,tx,ty,{l:tx>0,t:ty>0,r:tx+tw<w,b:ty+th<h,x1:tx+tw,y1:ty+th});
+    }
+  }
+  out.sort((a,b)=>b.score-a.score);
+  const keep=[];
+  for(const d of out){
+    const dup=keep.some(k=>{ const ix=Math.max(0,Math.min(k.x+k.w,d.x+d.w)-Math.max(k.x,d.x)), iy=Math.max(0,Math.min(k.y+k.h,d.y+d.h)-Math.max(k.y,d.y));
+      const I=ix*iy, U=k.w*k.h+d.w*d.h-I, mn=Math.min(k.w*k.h,d.w*d.h);
+      return k.label===d.label ? (I/U>0.5 || I/mn>0.75) : I/U>0.75; });
+    if(!dup) keep.push(d);
+  }
+  AI.ms=performance.now()-t0;
+  return keep;
+}
+function analyzeAI(useEdits){
+  const w=work.width, h=work.height;
+  const thr=S.aiThr/100, only=S.aiOnly?[S.aiOnly]:(PRESETS[S.preset].only||null);
+  const raw=aiDetect(w,h,useEdits&&S.aiTiles)
+    .map((d,i)=>({id:i+1,cx:d.x+d.w/2,cy:d.y+d.h/2,area:d.w*d.h,est:1,box:d,label:d.label,es:esName(d.label),score:d.score}));
+  const all=raw.filter(b=>b.score>=thr);
+  const valid=all.filter(b=>!only||only.includes(b.label)), others=all.filter(b=>only&&!only.includes(b.label));
+  // dudosos: un poco bajo el mínimo y del tipo que se cuenta → se muestran punteados para sumarlos con un toque
+  const maybe=raw.filter(b=>b.score<thr && b.score>=Math.max(.2,thr-.15) && (!only||only.includes(b.label)) &&
+    !all.some(a=>{ const A=a.box,B=b.box, ix=Math.max(0,Math.min(A.x+A.w,B.x+B.w)-Math.max(A.x,B.x)), iy=Math.max(0,Math.min(A.y+A.h,B.y+B.h)-Math.max(A.y,B.y));
+      return ix*iy > .6*Math.min(A.w*A.h,B.w*B.h) && a.label===b.label; }));
+  for(const b of maybe) b.maybe=true;
+  const removed=[], adds=[];
+  if(useEdits && E.length){
+    for(const o of E){
+      const px=o.x*w, py=o.y*h;
+      if(o.t==='add'){ adds.push({x:px,y:py,rgb:[0,0,0]}); continue; }
+      const b= o.t==='del' ? boxAt(valid,px,py) : (boxAt(others,px,py)||boxAt(maybe,px,py)); if(!b) continue;
+      const list= o.t==='del' ? valid : others.includes(b) ? others : maybe;
+      list.splice(list.indexOf(b),1);
+      if(o.t==='del') removed.push(b); else { b.inc=true; valid.push(b); }
+    }
+  }
+  const rRef=median(valid.map(b=>Math.min(b.box.w,b.box.h)/2))||20;
+  const rowTol=Math.max(4,1.2*rRef);
+  valid.sort((a,c)=>a.cy-c.cy);
+  let row=0,rowY=-1e9; for(const b of valid){ if(b.cy-rowY>rowTol){ row++; rowY=b.cy; } b.row=row; }
+  valid.sort((a,c)=>a.row-c.row||a.cx-c.cx);
+  const G={}; for(const b of valid.concat(others)){ (G[b.label]||(G[b.label]={label:b.label,es:b.es,n:0})).n++; }
+  const types=Object.values(G).sort((a,c)=>c.n-a.n);
+  const avg=valid.length?valid.reduce((a,b)=>a+b.score,0)/valid.length:0;
+  return {w,h,lab:null,nLab:0,valid,others,maybe,flat:[],removed,adds,auto:valid.length,count:valid.length+adds.length,clusters:0,extra:0,
+    ref:1,calibrated:false,info:{ai:true},colors:[],types,avg,rRef,cv:0,cover:0,roi:{X0:0,X1:w,Y0:0,Y1:h}};
+}
+function countLabel(n){
+  if(S.scene==='ai' && S.aiOnly) return pl(esName(S.aiOnly),n);
+  return PRESETS[S.preset].name.toLowerCase();
+}
+
 /* ---------- Análisis ---------- */
 function analyze(img, useEdits){
   const w=img.width, h=img.height, d=img.data, N=w*h;
@@ -704,6 +833,7 @@ function analyze(img, useEdits){
 
 function buildOverlay(R){
   if(ov.width!==R.w||ov.height!==R.h){ ov.width=R.w; ov.height=R.h; }
+  if(!R.lab){ octx.clearRect(0,0,ov.width,ov.height); return; }
   const kind=new Uint8Array(R.nLab+1);
   for(const b of R.valid) kind[b.id]=b.est>1?2:1;
   for(const b of R.flat) kind[b.id]=3;
@@ -726,7 +856,10 @@ function processFrom(el, sw, sh, W, isStill){
   if(work.width!==w||work.height!==h){ work.width=w; work.height=h; }
   wctx.drawImage(el,0,0,w,h);
   lastImg=wctx.getImageData(0,0,w,h);
-  R=analyze(lastImg, !!isStill);
+  if(S.scene==='ai'){
+    if(AI.st!=='ready'){ if(AI.st==='off') loadAI(); R=null; updateSummary(); return; }
+    R=analyzeAI(!!isStill);
+  } else R=analyze(lastImg, !!isStill);
   buildOverlay(R);
   if(S.mode==='line' && isLiveSrc() && !frozen) updateTracks(R);
   else if(isLiveSrc() && !frozen){ liveHist.push(R.count); if(liveHist.length>9) liveHist.shift(); }
@@ -768,6 +901,7 @@ function render(){
   if(!sr){ vctx.clearRect(0,0,cw,ch); return; }
   vctx.fillStyle='#020b13'; vctx.fillRect(0,0,cw,ch);
   const {el,sw,sh}=sr;
+  if(Math.abs(sw/sh-(view._ar||0))>.01){ view._ar=sw/sh; $('#viewer').style.aspectRatio=`${sw} / ${sh}`; }  // visor con la forma de la cámara
   const sc=Math.min(cw/sw,ch/sh), dw=sw*sc, dh=sh*sc, ox=(cw-dw)/2, oy=(ch-dh)/2;
   T={ox,oy,dw,dh};
   drawScene(vctx,el,ox,oy,dw,dh,dpr);
@@ -778,7 +912,7 @@ function drawBadge(c,cw,ch,dpr){
   if(!R || (editing && !rec)) return;
   const P=PRESETS[S.preset], n=Math.round(shown);
   const fs=Math.round(Math.max(20*dpr,Math.min(38*dpr,cw*0.05))), pad=fs*.4;
-  const lbl = S.mode==='line' ? 'cruzaron la línea' : P.name.toLowerCase()+(R.adds.length||R.removed.length?' · corregido':'');
+  const lbl = S.mode==='line' ? 'cruzaron la línea' : countLabel(n)+(R.adds.length||R.removed.length?' · corregido':'');
   c.save(); c.textBaseline='middle'; c.textAlign='left';
   c.font=`800 ${fs}px system-ui,sans-serif`; const t1=`${P.emoji} ${n}`, w1=c.measureText(t1).width;
   c.font=`600 ${Math.round(fs*.38)}px system-ui,sans-serif`; const w2=c.measureText(lbl).width;
@@ -804,7 +938,7 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
   const k=dw/R.w;
   c.globalAlpha=ovA; c.imageSmoothingEnabled=false; c.drawImage(ov,ox,oy,dw,dh);
   c.imageSmoothingEnabled=true; c.globalAlpha=1;
-
+  if(R.info.ai) drawAIMarks(c,ox,oy,k,dpr); else {
   // ROI
   if(S.border>0){
     c.setLineDash([8*dpr,6*dpr]); c.strokeStyle='rgba(255,255,255,.55)'; c.lineWidth=1.5*dpr;
@@ -852,6 +986,7 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
     c.fillStyle='#fff'; c.fillText('✕ plano',x,y+.5);
   }
   c.setLineDash([]);
+  }
   // línea de cruce
   if(S.mode==='line'){
     const vert=S.lineOri==='v', glow=Math.max(0,1-(performance.now()-flashT)/600);
@@ -867,6 +1002,35 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
     for(const t of tracks){ if(!t.counted) continue;
       c.fillStyle='#2de2c4'; c.beginPath(); c.arc(ox+t.x*k,oy+t.y*k,5*dpr,0,Math.PI*2); c.fill(); }
   }
+}
+function drawAIMarks(c,ox,oy,k,dpr){
+  const fs=Math.round(12*dpr), many=R.valid.length>40;
+  c.save(); c.font=`700 ${fs}px system-ui,sans-serif`; c.textBaseline='middle'; c.textAlign='left';
+  const xMax=ox+R.w*k;
+  const tag=(x,y,t,bg)=>{ const tw=c.measureText(t).width+10*dpr, th=fs*1.6, ly=y-th-2*dpr<oy?y+2*dpr:y-th-2*dpr; x=Math.max(ox,Math.min(x,xMax-tw));
+    c.fillStyle=bg; roundRect(c,x,ly,tw,th,th/2.4); c.fill(); c.fillStyle='#fff'; c.fillText(t,x+5*dpr,ly+th/2); };
+  const box=b=>roundRect(c,ox+b.box.x*k,oy+b.box.y*k,b.box.w*k,b.box.h*k,Math.min(8*dpr,b.box.w*k/4,b.box.h*k/4));
+  // reconocidos pero de otro tipo (no se cuentan)
+  c.setLineDash([5*dpr,4*dpr]); c.lineWidth=1.4*dpr; c.strokeStyle='rgba(200,215,225,.5)';
+  for(const b of (R.others||[])) { box(b); c.stroke(); }
+  c.strokeStyle='rgba(255,181,71,.85)';
+  for(const b of (R.maybe||[])) { box(b); c.stroke(); tag(ox+b.box.x*k+b.box.w*k-24*dpr,oy+b.box.y*k,"?",'rgba(120,70,0,.85)'); }
+  // quitados a mano
+  c.strokeStyle='rgba(180,195,205,.9)';
+  for(const b of R.removed){ box(b); c.stroke(); tag(ox+b.box.x*k,oy+b.box.y*k,'✕ '+b.es,'rgba(60,70,80,.9)'); }
+  c.setLineDash([]);
+  let n=0;
+  for(const b of R.valid){
+    n++; c.lineWidth=2.5*dpr; c.strokeStyle=b.inc?'#a78bfa':'#2de2c4'; box(b); c.stroke();
+    const t = S.mode==='line' ? b.es : many ? String(n) : `${n} · ${b.es}`;
+    tag(ox+b.box.x*k,oy+b.box.y*k,t,b.inc?'rgba(76,29,149,.9)':'rgba(4,70,72,.9)');
+  }
+  for(const a of R.adds){
+    n++; const x=ox+a.x*k, y=oy+a.y*k, r=Math.max(10*dpr,(R.rRef||10)*k*.6);
+    c.lineWidth=2.2*dpr; c.strokeStyle='#a78bfa'; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.stroke();
+    tag(x-r,y-r,'+'+n,'rgba(76,29,149,.9)');
+  }
+  c.restore();
 }
 function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 
@@ -884,7 +1048,7 @@ function exportImage(){
   g.addColorStop(0,'#06304a'); g.addColorStop(1,'#1e3a8a'); c.fillStyle=g; c.fillRect(0,h,w,band);
   c.fillStyle='#fff'; c.textBaseline='middle'; c.textAlign='left';
   c.font=`800 ${Math.round(band*.5)}px system-ui,sans-serif`;
-  const txt=`${P.emoji} ${target} ${P.name.toLowerCase()}`; c.fillText(txt,band*.3,h+band/2);
+  const txt=`${P.emoji} ${target} ${countLabel(target)}`; c.fillText(txt,band*.3,h+band/2);
   c.textAlign='right'; c.fillStyle='#9fd8ef'; c.font=`${Math.round(band*.24)}px system-ui,sans-serif`;
   const d=new Date(); c.fillText(`ContaVisión · ${d.toLocaleDateString('es-CL')} ${d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})}`,w-band*.3,h+band/2);
   cv.toBlob(bl=>{
@@ -903,11 +1067,24 @@ function updateSummary(force){
   const P=PRESETS[S.preset];
   $('#heroEmoji').textContent=P.emoji;
   const hint=$('#hint'); hint.className='hint'; hint.textContent='';
+  if(S.scene==='ai' && AI.st!=='ready' && (still||isLiveSrc())){
+    if(AI.st==='error'){ hint.innerHTML='No se pudo cargar la IA (se necesita internet la primera vez). <button class="btn sm" data-fix="retry">↻ Reintentar</button>'; hint.className='hint warn'; }
+    else { hint.textContent='🤖 Cargando la IA… (solo la primera vez, unos 20 MB)'; }
+  }
   if(!R){ $('#heroBreak').innerHTML=''; $('#colors').innerHTML=''; $('#colorsT').textContent=''; return; }
   if(R.info.needPick){ hint.textContent='👆 Toca un objeto en la imagen para elegir su color.'; hint.className='hint warn'; }
   else if(editing){ hint.textContent='✏️ Modo corrección activo: toca la imagen.'; }
   else if(R.info.lowContrast){ hint.textContent='⚠️ Poco contraste: usa un fondo liso de color opuesto al objeto y luz pareja.'; hint.className='hint warn'; }
   else if(S.mode==='line' && !isLiveSrc()){ hint.textContent='El cruce de línea funciona con video: en vivo (📹) o un video de la galería.'; hint.className='hint warn'; }
+  else if(R.info.ai && S.mode==='image' && !R.valid.length && !R.adds.length){
+    hint.innerHTML = R.others.length ? `Veo ${R.others.length} objeto${R.others.length>1?'s':''}, pero ninguno es del tipo elegido. <button class="btn sm" data-fix="all">Contar todo</button>`
+      : 'No reconozco objetos aquí. La IA conoce 80 tipos comunes; para piedras, semillas o piezas usa <button class="btn sm" data-fix="real">📄 Fondo liso</button>'; hint.className='hint warn'; }
+  else if(R.info.ai && S.mode==='image' && R.maybe.length && still){
+    hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (cuadro punteado ¿?). Si de verdad está${R.maybe.length>1?'n':''}, toca ✏️ Corregir y luego el cuadro para sumarlo.`; }
+  else if(R.info.ai && S.mode==='image' && R.maybe.length && !still){
+    hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (¿?). Congela la imagen para revisarlos.`; }
+  else if(!R.info.ai && S.mode==='image' && (R.cover>30 || R.valid.some(b=>b.rel>12))){
+    hint.innerHTML='Esto no parece un fondo liso (una pieza, un paisaje…): aquí el conteo por manchas no sirve. <button class="btn sm" data-fix="ai">🤖 Usar IA</button>'; hint.className='hint warn'; }
   else if(S.mode==='image' && R.flat.length && R.flat.length>=R.valid.length*0.5){
     hint.innerHTML=`Ignoré ${R.flat.length} figura${R.flat.length>1?'s':''} sin sombra (✕ plano). ¿Es una pintura o un dibujo? <button class="btn sm" data-fix="paint">🎨 Contarlas también</button>`; hint.className='hint warn'; }
   else if(S.mode==='image' && R.flat.length){ hint.textContent=`Ignoré ${R.flat.length} mancha${R.flat.length>1?'s':''} plana${R.flat.length>1?'s':''} sin sombra (✕ plano): dibujo, lápiz o pintura. Usa ✏️ Corregir para incluir alguna.`; }
@@ -931,12 +1108,31 @@ function updateSummary(force){
     target= live ? Math.round(median(liveHist)) : R.count;
     $('#heroTag').textContent= live ? (src==='video'?'Video · promedio estable':'En vivo · promedio estable')
       : (src==='photo'?'Foto':src==='video'?'Cuadro del video':'Imagen congelada');
-    $('#heroSub').textContent=`${P.name} contad${P.name.endsWith('as')?'as':'os'}${S.scene==='paint'?' · pintura/dibujo':''}${R.calibrated?' · calibrado':''}`;
+    const nm=cap(countLabel(2));
+    $('#heroSub').textContent= R.info.ai ? `${nm} reconocid${/as$/.test(nm)?'as':'os'} por la IA`
+      : `${P.name} contad${P.name.endsWith('as')?'as':'os'}${S.scene==='paint'?' · pintura/dibujo':''}${R.calibrated?' · calibrado':''}`;
     // desglose: automático + agregados − quitados
     const nA=R.adds.length, nR=R.removed.reduce((a,b)=>a+(b.est||1),0);
     $('#heroBreak').innerHTML = (nA||nR) && !live
       ? `Automático <b>${R.auto+nR}</b>${nA?` <span class="pl">+${nA} a mano</span>`:''}${nR?` <span class="mi">−${nR} quitado${nR>1?'s':''}</span>`:''} = <b>${R.count}</b>`
       : (R.clusters?`${R.valid.length-R.clusters} sueltos + ${R.count-(R.valid.length-R.clusters)} en ${R.clusters} cúmulo${R.clusters>1?'s':''}`:'');
+    if(R.info.ai){
+      // desglose por tipo: tocar uno cuenta solo ese
+      const ts=R.types, tot=ts.reduce((a,t)=>a+t.n,0);
+      $('#colorsT').textContent = ts.length ? 'Por tipo · toca uno para contar solo ese' : '';
+      $('#colors').innerHTML = ts.length ? `<button class="cchip${!S.aiOnly&&!P.only?' on':''}" data-type="">Todo <b>${tot}</b></button>`+
+        ts.map(t=>`<button class="cchip${S.aiOnly===t.label?' on':''}" data-type="${t.label}">${cap(pl(t.es,t.n))} <b>${t.n}</b></button>`).join('') : '';
+      setTile(1,tot,'Reconocidos (todos)');
+      setTile(2,ts.length,'Tipos distintos');
+      setTile(3,R.valid.length?Math.round(R.avg*100)+'%':'–','Seguridad promedio');
+      setTile(4,S.aiThr+'%','Seguridad mínima');
+      let c='a',t='Confianza alta';
+      if(!R.valid.length){c='b';t='Sin detección';}
+      else if(R.avg<.45){c='b';t='Confianza baja';}
+      else if(R.avg<.6){c='m';t='Confianza media';}
+      conf.className='conf '+c; conf.textContent=t;
+      return;
+    }
     // desglose por color
     const cs=R.colors||[];
     $('#colorsT').textContent = cs.length>1 ? 'Por color' : '';
@@ -948,6 +1144,7 @@ function updateSummary(force){
     const extraFrac=R.count?R.extra/R.count:0;
     let c='a',t='Confianza alta';
     if(R.info.lowContrast||R.info.needPick||!R.valid.length){c='b';t='Sin detección';}
+    else if(R.cover>30||R.valid.some(b=>b.rel>12)){c='b';t='Confianza baja';}
     else if(extraFrac>0.15||R.cv>60){c='b';t='Confianza baja';}
     else if(extraFrac>0||R.cv>35){c='m';t='Confianza media';}
     conf.className='conf '+c; conf.textContent=t;
@@ -1107,7 +1304,7 @@ function openPhoto(file){
 let rpT=0;
 function reprocessStill(){
   clearTimeout(rpT);
-  rpT=setTimeout(()=>{ if(still){ processFrom(still.el,still.w,still.h,1000,true); updateSummary(true); } },40);
+  rpT=setTimeout(()=>{ if(still){ processFrom(still.el,still.w,still.h,S.scene==='ai'?1280:1000,true); updateSummary(true); } },40);
 }
 function resetLine(){ tracks=[]; lineCount=0; lineStart=0; nextId=1; }
 function resetEdits(){ E=[]; EH=[]; }
@@ -1119,7 +1316,7 @@ function loop(t){
   if(isLiveSrc() && !frozen && video.readyState>=2 && video.videoWidth && !(src==='video' && video.paused)){
     const iv=S.mode==='line'?0:Math.max(110,procMs*2);   // en celulares lentos procesa menos seguido
     if(t-lastProc>=iv){ lastProc=t; const t0=performance.now();
-      processFrom(video,video.videoWidth,video.videoHeight,S.mode==='line'?320:420);
+      processFrom(video,video.videoWidth,video.videoHeight,S.scene==='ai'?640:(S.mode==='line'?320:420));
       procMs=.8*procMs+.2*(performance.now()-t0); }
   }
   render(); animateNumber();
@@ -1148,8 +1345,26 @@ function labAt(x,y,rad){
     const id=R.lab[yy*w+xx]; if(id) return {id,x:xx,y:yy}; }
   return null;
 }
+function editAtAI(wx,wy,rTap){
+  const rAdd=Math.max(rTap,(R.rRef||0)*.6);
+  let bi=-1, bd=1e9;
+  E.forEach((o,i)=>{ if(o.t!=='add') return; const dd=Math.hypot(o.x*R.w-wx,o.y*R.h-wy); if(dd<rAdd&&dd<bd){bd=dd;bi=i;} });
+  if(bi>=0){ E.splice(bi,1); return afterEdit('Quitado el agregado'); }
+  const opIn=(t,b)=>E.findIndex(o=>o.t===t && inBox(b,o.x*R.w,o.y*R.h));
+  const rm=boxAt(R.removed,wx,wy);
+  if(rm){ const j=opIn('del',rm); if(j>=0){ E.splice(j,1); return afterEdit(cap(rm.es)+' restaurado'); } }
+  const b=boxAt(R.valid,wx,wy);
+  if(b){
+    if(b.inc){ const j=opIn('inc',b); if(j>=0){ E.splice(j,1); return afterEdit('Ya no se cuenta'); } }
+    E.push({t:'del',x:wx/R.w,y:wy/R.h}); return afterEdit(`Quitado: ${b.es}`);
+  }
+  const o=boxAt(R.others,wx,wy)||boxAt(R.maybe,wx,wy);
+  if(o){ E.push({t:'inc',x:wx/R.w,y:wy/R.h}); return afterEdit(`Incluido: ${o.es} ✓`); }
+  E.push({t:'add',x:wx/R.w,y:wy/R.h}); afterEdit('+1 agregado');
+}
 function editAt(wx,wy,rTap){
   EH.push(JSON.stringify(E)); if(EH.length>80) EH.shift();
+  if(R.info.ai) return editAtAI(wx,wy,rTap);
   const opId=o=>R.lab[Math.min(R.h-1,Math.round(o.y*R.h))*R.w+Math.min(R.w-1,Math.round(o.x*R.w))];
   // 1) tocar un "agregado" lo quita
   const rAdd=Math.max(rTap,R.rRef||0);
@@ -1186,12 +1401,13 @@ function saveRecord(){
   const w=220, h=Math.round(w*view.height/view.width)||160; tc.width=w; tc.height=h;
   tc.getContext('2d').drawImage(view,0,0,w,h);
   const still0=S.mode==='image' && !(isLiveSrc()&&!frozen);
-  const colors=S.mode==='image'&&R.colors&&R.colors.length>1 ? R.colors.map(c=>`${c.name} ${c.n}`).join(', ') : '';
+  const colors= R.info.ai ? (S.mode==='image' ? R.types.map(t=>`${t.n} ${pl(t.es,t.n)}`).join(', ') : '')
+    : S.mode==='image'&&R.colors&&R.colors.length>1 ? R.colors.map(c=>`${c.name} ${c.n}`).join(', ') : '';
   const nR=(R.removed||[]).reduce((a,b)=>a+(b.est||1),0), nA=(R.adds||[]).length;
   const fix=still0&&(nA||nR) ? `auto ${R.auto+nR}${nA?' +'+nA:''}${nR?' −'+nR:''}` : '';
-  H.unshift({t:Date.now(),label:P.name,emoji:P.emoji,mode:S.mode==='line'?'Cruce de línea':(S.scene==='paint'?'Pintura/dibujo':'Imagen'),count:target,colors,fix,thumb:tc.toDataURL('image/jpeg',.6)});
+  H.unshift({t:Date.now(),label:cap(countLabel(2)),emoji:P.emoji,mode:(S.mode==='line'?'Cruce de línea':'Imagen')+(S.scene==='ai'?' · IA':S.scene==='paint'?' · pintura':''),count:target,colors,fix,thumb:tc.toDataURL('image/jpeg',.6)});
   if(H.length>60) H.length=60;
-  save('contavision_hist',H); renderHist(); toast(`Guardado: ${target} ${P.name.toLowerCase()}`);
+  save('contavision_hist',H); renderHist(); toast(`Guardado: ${target} ${countLabel(target)}`);
 }
 function renderHist(){
   const box=$('#hist'); box.innerHTML='';
@@ -1221,7 +1437,8 @@ function bindRange(id,key){
   $(id).addEventListener('input',e=>{ S[key]=+e.target.value; saveCfg(); syncUI(); reprocessStill(); });
 }
 function syncUI(){
-  document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'?' d-color':''}`;
+  document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'&&S.scene!=='ai'?' d-color':''}`;
+  $('#aiThr').value=S.aiThr; $('#vAiThr').textContent=S.aiThr+'%'; $('#aiTiles').checked=S.aiTiles;
   for(const [id,key] of [['#segScene','scene'],['#segMode','mode'],['#segDet','det'],['#segOri','lineOri'],['#segDir','dir']])
     $$(id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===S[key]));
   $$('#chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===S.preset));
@@ -1241,7 +1458,8 @@ function buildChips(){
   const box=$('#chips');
   for(const [k,p] of Object.entries(PRESETS)){
     const c=document.createElement('button'); c.className='chip'; c.dataset.k=k; c.textContent=`${p.emoji} ${p.name}`;
-    c.onclick=()=>{ S.preset=k; S.det=p.det; S.scene=p.scene||'real'; if(p.pick) S.pick={...p.pick}; S.refFrac=null; saveCfg(); syncUI(); reprocessStill(); };
+    c.onclick=()=>{ S.preset=k; if(p.det) S.det=p.det; S.scene=p.scene||'real'; S.aiOnly=null; if(p.pick) S.pick={...p.pick}; S.refFrac=null;
+      saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); if(S.scene==='ai') loadAI(); };
     box.appendChild(c);
   }
 }
@@ -1257,7 +1475,18 @@ $('#bEdDone').onclick=()=>setEditing(false);
 $('#bUndo').onclick=()=>{ if(!EH.length){ toast('Nada que deshacer'); return; } E=JSON.parse(EH.pop()); reprocessStill(); };
 $('#bClrEd').onclick=()=>{ if(!E.length) return; EH.push(JSON.stringify(E)); E=[]; reprocessStill(); toast('Correcciones borradas'); };
 $('#hint').addEventListener('click',e=>{ const b=e.target.closest('[data-fix]'); if(!b) return;
-  if(b.dataset.fix==='paint'){ S.scene='paint'; saveCfg(); syncUI(); reprocessStill(); toast('🎨 Modo pintura o dibujo'); } });
+  const f=b.dataset.fix;
+  if(f==='paint'){ S.scene='paint'; saveCfg(); syncUI(); reprocessStill(); toast('🎨 Modo pintura o dibujo'); }
+  else if(f==='ai'){ S.scene='ai'; if(PRESETS[S.preset].scene!=='ai') S.preset='objetos'; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); loadAI(); reprocessStill(); }
+  else if(f==='real'){ S.scene='real'; if(PRESETS[S.preset].scene==='ai') S.preset='piedras'; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
+  else if(f==='all'){ S.aiOnly=null; if(PRESETS[S.preset].only) S.preset='objetos'; saveCfg(); syncUI(); liveHist=[]; reprocessStill(); }
+  else if(f==='retry'){ AI.st='off'; loadAI(); } });
+$('#colors').addEventListener('click',e=>{ const b=e.target.closest('[data-type]'); if(!b) return;
+  const t=b.dataset.type||null;
+  S.aiOnly = (t && S.aiOnly!==t) ? t : null;
+  if(!t && PRESETS[S.preset].only) S.preset='objetos';
+  saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill();
+  toast(S.aiOnly ? `Contando solo: ${pl(esName(S.aiOnly),2)}` : 'Contando todo'); });
 $('#fileCam').onchange=e=>{ const f=e.target.files[0]; if(f) openPhoto(f); e.target.value=''; };
 $$('[data-act=shoot]').forEach(b=>b.onclick=()=>$('#fileCam').click());
 $('#flat').onchange=e=>{ S.flat=e.target.checked; saveCfg(); reprocessStill(); };
@@ -1265,7 +1494,13 @@ $('#bImg').onclick=exportImage;
 $('#bFreeze').onclick=freeze;
 $('#bTorch').onclick=toggleTorch;
 bindSeg('#segMode','mode',()=>{ resetLine(); liveHist=[]; syncSourceUI(); reprocessStill(); });
-bindSeg('#segScene','scene',()=>{ liveHist=[]; reprocessStill(); });
+bindSeg('#segScene','scene',()=>{
+  const ps=PRESETS[S.preset].scene||'real';
+  if(S.scene==='ai' && ps!=='ai') S.preset='objetos';
+  else if(S.scene!=='ai' && ps==='ai') S.preset= S.scene==='paint'?'figuras':'piedras';
+  S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(S.scene==='ai') loadAI(); reprocessStill(); });
+bindRange('#aiThr','aiThr');
+$('#aiTiles').onchange=e=>{ S.aiTiles=e.target.checked; saveCfg(); reprocessStill(); };
 bindSeg('#segDet','det',()=>{ S.refFrac=null; saveCfg(); syncUI(); reprocessStill(); });
 bindSeg('#segOri','lineOri',resetLine);
 bindSeg('#segDir','dir',resetLine);
@@ -1309,6 +1544,7 @@ window.addEventListener('resize',()=>updateSummary(true));
 })();
 
 buildChips(); syncUI(); syncSourceUI(); renderHist(); requestAnimationFrame(loop);
+if(S.scene==='ai') loadAI();   // se descarga mientras eliges la foto o abres la cámara
 </script>
 </body>
 </html>
