@@ -69,8 +69,17 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
   - contador grande sobre la imagen, que también queda en el video grabado;
   - **desglose por color** (Rojo 6 · Azul 4 · Amarillo 3…);
   - desglose *Automático + agregados a mano − quitados = total*.
-- **✏️ Corregir a mano** (foto o imagen congelada): tocar un objeto lo quita, tocar un espacio vacío
-  agrega uno, tocar un `✕ plano` lo incluye. Tiene *Deshacer* y *Borrar correcciones*.
+- **✏️ Corregir a mano** (foto o imagen congelada), con dos modos:
+  - **➕ Poner punto** (el de partida): cada toque **suma uno**, aunque sea encima de otro pez
+    (dos juntos con un solo punto → se toca el que falta). Tocar un `✕` quitado o un `✕ plano` lo vuelve a contar.
+  - **➖ Quitar punto**: tocar un punto que sobra lo resta; en un grupo resta **solo uno** de ese grupo.
+  - *Deshacer* y *Borrar correcciones*. El resumen muestra *Automático + puestos a mano − quitados = total*.
+- **🔍 Zoom de la foto**: pellizcar con dos dedos (o ＋ / －, o la rueda del mouse) y arrastrar con un dedo.
+  Con zoom aparecen los números de cada punto; el botón `4×` vuelve a la foto completa.
+  **👁** muestra la foto sin puntos para ver bien qué hay debajo.
+- **🔬 Más detalle**: vuelve a contar la foto usando más de su resolución (2000 px en vez de 1000;
+  con IA la revisa en 9 partes). Sirve para peces chicos o una foto grande; avisa cuánto cambió
+  (*«Con más detalle: 25 (antes 17)»*) y **↩ Conteo normal** vuelve al de siempre. Las correcciones se mantienen.
 - **Video**:
   - **🎥 Video**: graba con la cámara del teléfono y la app cuenta sobre ese video;
   - **🖼️ Galería**: abre fotos **o videos**;

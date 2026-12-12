@@ -134,6 +134,18 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
   background:rgba(167,139,250,.14);border:1px solid rgba(167,139,250,.45)}
 .editbar[hidden]{display:none}
 .editbar .lg{font-size:12px;color:#ddd6fe;flex:1 1 100%;line-height:1.5}
+.editbar .seg{flex:1 1 100%}
+.editbar .seg button{font-size:14px;padding:11px 6px}
+.editbar .seg button.on{background:linear-gradient(135deg,#a78bfa,#6366f1)}
+#segEd button[data-v=del].on{background:linear-gradient(135deg,#94a3b8,#475569)}
+/* zoom de la foto */
+.zbar{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.zbar[hidden],.zbar button[hidden]{display:none}
+.zbar button{width:38px;height:38px;border-radius:11px;border:1px solid rgba(34,211,238,.5);background:rgba(2,20,34,.74);
+  color:#fff;font:700 19px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.zbar button.on{background:rgba(34,211,238,.4)}
+.zbar button.zl{font-size:12px}
+#view{touch-action:pan-y}
 .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px;vertical-align:middle}
 .btn.on{background:linear-gradient(135deg,#a78bfa,#6366f1);border-color:transparent;color:#fff}
 .btn.rec{background:linear-gradient(135deg,#ff4d6d,#e11d48);border-color:transparent;color:#fff;animation:recp 1.4s infinite}
@@ -190,6 +202,12 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
   <section class="card" id="camCard">
     <div class="viewer" id="viewer">
       <canvas id="view"></canvas>
+      <div class="zbar" id="zbar" hidden>
+        <button id="bZin" title="Acercar (o pellizca con dos dedos)">＋</button>
+        <button id="bZout" title="Alejar" hidden>－</button>
+        <button id="bZfit" class="zl" title="Ver la foto completa" hidden>⤢</button>
+        <button id="bMarks" title="Ver la foto sin puntos">👁</button>
+      </div>
       <div class="empty" id="empty">
         <div class="big-ico">🪨</div>
         <div class="row" style="justify-content:center">
@@ -209,11 +227,15 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
       <button class="btn" id="bFreeze" hidden>⏸ Congelar</button>
       <button class="btn" id="bRec" hidden>⏺ Grabar</button>
       <button class="btn" id="bEdit" hidden>✏️ Corregir</button>
+      <button class="btn" id="bDetail" hidden>🔬 Más detalle</button>
       <button class="btn" id="bTorch" hidden>🔦 Luz</button>
     </div>
     <div class="editbar" id="editBar" hidden>
-      <div class="lg">Toca un objeto para <b>quitarlo</b>, toca un espacio vacío para <b>agregar</b> uno, y toca un ✕ para incluirlo.
-        <br><i style="background:#2de2c4"></i>detectado<i style="background:#a78bfa"></i>agregado a mano<i style="background:#8a9aa6"></i>quitado</div>
+      <div class="seg" id="segEd">
+        <button data-v="add" class="on">➕ Poner punto</button>
+        <button data-v="del">➖ Quitar punto</button>
+      </div>
+      <div class="lg" id="edLg"></div>
       <button class="btn sm" id="bUndo">↶ Deshacer</button>
       <button class="btn sm ghost" id="bClrEd">Borrar correcciones</button>
       <button class="btn sm ok" id="bEdDone" style="margin-left:auto">✓ Listo</button>
@@ -427,7 +449,11 @@ const S = Object.assign({}, DEF, saved0, {cfgv:4});
 if(!PRESETS[S.preset]) S.preset='objetos';
 let src = null;           // 'cam' | 'video' (archivo) | 'photo'
 const isLiveSrc = () => src==='cam' || src==='video';
-let E = [], EH = [], editing = false;   // correcciones manuales {t:'add'|'del'|'inc', x, y} (0..1)
+let E = [], EH = [], editing = false;   // correcciones manuales {t:'add'|'del'|'inc'|'dec', x, y} (0..1)
+let edMode = 'add';                        // al corregir: ➕ poner punto o ➖ quitar punto
+let Z = {s:1, cx:.5, cy:.5};               // zoom de la foto: escala y punto de la foto (0..1) al centro del visor
+let hideMarks = false, detail = false, detailPrev = null;   // 👁 ver sin puntos · 🔬 contar con más detalle
+const nRem = R => (R.removed||[]).reduce((a,b)=>a+(b.est||1),0) + (R.valid||[]).reduce((a,b)=>a+(b.dec||0),0);
 let rec = null, recChunks = [], recT0 = 0, vidURL = null;
 let frozen = false;
 let still = null;         // {el,w,h}
@@ -766,7 +792,7 @@ function nms(out){
   }
   return keep;
 }
-/* Detecta en la imagen completa y, si se pide, también en 4 recortes (encuentra objetos chicos) */
+/* Detecta en la imagen completa y, si se pide, también en 4 recortes (encuentra objetos chicos); con 🔬 más detalle, en 9 */
 async function aiDetectAll(img,tiles){
   const t0=performance.now(), w=img.width, h=img.height, out=[];
   const push=(d,ox,oy,cut,src)=>{ const x=ox+d.x, y=oy+d.y, e=3;
@@ -774,9 +800,12 @@ async function aiDetectAll(img,tiles){
     out.push({x:Math.max(0,x),y:Math.max(0,y),w:Math.min(d.w,w-Math.max(0,x)),h:Math.min(d.h,h-Math.max(0,y)),label:LBL_ALIAS[d.label]||d.label,score:d.score,src}); };
   for(const d of await aiDetectImg(img)) push(d,0,0,null,0);
   if(tiles){
-    const tw=Math.round(w*.6), th=Math.round(h*.6);
-    for(const ty of [0,h-th]) for(const tx of [0,w-tw])
-      for(const d of await aiDetectImg(cropImg(img,tx,ty,tw,th))) push(d,tx,ty,{l:tx>0,t:ty>0,r:tx+tw<w,b:ty+th<h,x1:tx+tw,y1:ty+th},1+(tx>0)+2*(ty>0));
+    const f=tiles>1?.45:.6, tw=Math.round(w*f), th=Math.round(h*f), pos=(n,t)=>tiles>1?[0,Math.round((n-t)/2),n-t]:[0,n-t];
+    let k=0;
+    for(const ty of pos(h,th)) for(const tx of pos(w,tw)){ k++;
+      if(tiles>1){ AI.tileP=k/9; updateSummary(true); }
+      for(const d of await aiDetectImg(cropImg(img,tx,ty,tw,th))) push(d,tx,ty,{l:tx>0,t:ty>0,r:tx+tw<w,b:ty+th<h,x1:tx+tw,y1:ty+th},k); }
+    AI.tileP=0;
   }
   AI.ms=performance.now()-t0;
   return nms(out);
@@ -789,6 +818,7 @@ function boxAt(list,x,y){ let best=null; for(const b of list) if(inBox(b,x,y)&&(
 const aiFish=()=>S.scene==='ai' && !!PRESETS[S.preset].fish;
 const aiThrKey=()=>aiFish()?'aiThrF':'aiThr';
 const aiTilesOn=()=>S.aiTiles || aiFish();
+const aiTilesLvl=()=>detail?2:aiTilesOn()?1:0;   // 0: solo la imagen · 1: + 4 recortes · 2: + 9 recortes (🔬)
 function fishDets(dets){
   const L=dets.map(d=>({...d,orig:d.label,label:'fish'})).sort((a,b)=>b.score-a.score), keep=[];
   const ov=(A,B)=>{ const ix=Math.max(0,Math.min(A.x+A.w,B.x+B.w)-Math.max(A.x,B.x)), iy=Math.max(0,Math.min(A.y+A.h,B.y+B.h)-Math.max(A.y,B.y)), I=ix*iy;
@@ -1047,7 +1077,7 @@ function analyzeRound(img,useEdits){
     for(const o of E){
       if(o.t==='add'){ adds.push({x:o.x*w,y:o.y*h,rgb:sampleColor(d,w,h,Math.round(o.x*w),Math.round(o.y*h),2)}); continue; }
       const id=at(o); if(!id) continue;
-      if(o.t==='del'){ const i=valid.findIndex(b=>b.id===id); if(i>=0){ removed.push(valid[i]); valid.splice(i,1); } }
+      if(o.t==='del'||o.t==='dec'){ const i=valid.findIndex(b=>b.id===id); if(i>=0){ removed.push(valid[i]); valid.splice(i,1); } }
     }
   }
   const rRef=median(valid.map(b=>b.r))||res.r||10;
@@ -1170,14 +1200,17 @@ function analyze(img, useEdits){
   delete info.dk;
 
   // correcciones manuales (solo sobre una imagen quieta)
-  const removed=[], adds=[];
+  // (los quitados se sacan después de estimar cuántos vale cada mancha: así un grupo quitado resta lo que valía
+  //  y quitar uno no cambia la estimación de los demás)
+  const removed=[], adds=[], decN={}, delId=new Set();
   if(useEdits && E.length){
     const at=o=>L.lab[Math.min(h-1,Math.max(0,Math.round(o.y*h)))*w+Math.min(w-1,Math.max(0,Math.round(o.x*w)))];
     for(const o of E){
       if(o.t==='add'){ const c=sampleColor(d,w,h,Math.round(o.x*w),Math.round(o.y*h),2); adds.push({x:o.x*w,y:o.y*h,rgb:c}); continue; }
       const id=at(o); if(!id) continue;
-      if(o.t==='del'){ const i=valid.findIndex(b=>b.id===id); if(i>=0){ removed.push(valid[i]); valid.splice(i,1); } }
+      if(o.t==='del') delId.add(id);
       else if(o.t==='inc'){ const i=flat.findIndex(b=>b.id===id); if(i>=0){ const b=flat[i]; flat.splice(i,1); b.inc=true; valid.push(b); } }
+      else if(o.t==='dec') decN[id]=(decN[id]||0)+1;   // ➖ en un grupo: uno menos en ese grupo
     }
   }
 
@@ -1278,9 +1311,13 @@ function analyze(img, useEdits){
         b.est = Math.max(pk, (b.sol<0.75 && b.rel>=2.6) ? Math.round(b.rel*0.85) : 1);
       }
     }
+    if(decN[b.id]){ b.dec=Math.min(b.est,decN[b.id]); b.est-=b.dec; b.lo=Math.max(0,b.lo-b.dec); b.hi=Math.max(b.est,b.hi-b.dec); }
+    if(delId.has(b.id) || !b.est){ b.gone=true; continue; }
     if(b.est>1){ clusters++; extra+=b.est-1; } else single.push(b.area);
     count+=b.est; totA+=b.area;
   }
+  // quitados a mano (y grupos a los que se les quitaron todos): restan lo que valían
+  for(let i=valid.length-1;i>=0;i--) if(valid[i].gone){ const b=valid[i]; b.est+=b.dec||0; b.dec=0; delete b.gone; removed.unshift(b); valid.splice(i,1); }
   if(marksDot()) for(const b of valid) b.pts=blobPoints(d,L.lab,w,b,b.est,fish);
   const auto=count;
   const range={lo:valid.reduce((a,b)=>a+(b.est>1||fish?b.lo:1),0)+adds.length, hi:valid.reduce((a,b)=>a+(b.est>1||fish?b.hi:1),0)+adds.length};
@@ -1353,6 +1390,10 @@ function finishFrame(){
   else if(live){ liveHist.push(R.count); if(liveHist.length>9) liveHist.shift(); }
   if(still && !live && (R.info.ai || R.info.merged)) roundGuess();
   updateSummary();
+  if(detailPrev!=null && still && !live){   // aviso después de 🔬: cuánto cambió
+    const a=detailPrev, n=target; detailPrev=null;
+    toast(detail ? (n===a ? `🔬 Con más detalle: ${n}, igual que antes` : `🔬 Con más detalle: ${n} (antes ${a}). Acerca la foto y revisa los puntos`) : `Conteo normal: ${n}`);
+  }
 }
 /* Con IA y una foto: si parece un montón de pelotas/frutas (la IA general no sirve para eso), se ofrece ⚪ Redondos */
 let RG={key:null,n:0,ok:false};
@@ -1455,14 +1496,14 @@ let aiQ=null;
 async function processAI(img,isStill){
   if(AI.st!=='ready'){ if(AI.st==='off') loadAI(); if(isStill) R=null; updateSummary(); return; }
   const myStill=isStill?still:null;
-  if(isStill && AI.cache && AI.cache.key===still.el && AI.cache.tiles===aiTilesOn()){   // misma foto: no se vuelve a analizar
+  if(isStill && AI.cache && AI.cache.key===still.el && AI.cache.tiles===aiTilesLvl()){   // misma foto: no se vuelve a analizar
     R=analyzeAI(AI.cache.raw,img.width,img.height,true); finishFrame(); return;
   }
   if(AI.busy){ if(isStill) aiQ={img,isStill}; return; }
   AI.busy=true; AI.busyStill=isStill; if(isStill){ R=null; updateSummary(true); }
   try{
-    const raw=await aiDetectAll(img, isStill&&aiTilesOn());
-    if(isStill){ if(!still||still!==myStill) return; AI.cache={key:still.el,tiles:aiTilesOn(),raw}; }
+    const lvl=isStill?aiTilesLvl():0, raw=await aiDetectAll(img, lvl);
+    if(isStill){ if(!still||still!==myStill) return; AI.cache={key:still.el,tiles:lvl,raw}; }
     else if(!isLiveSrc()||frozen||S.scene!=='ai') return;
     R=analyzeAI(raw,img.width,img.height,isStill); finishFrame();
   } finally {
@@ -1507,9 +1548,13 @@ function render(){
   vctx.fillStyle='#020b13'; vctx.fillRect(0,0,cw,ch);
   const {el,sw,sh}=sr;
   if(Math.abs(sw/sh-(view._ar||0))>.01){ view._ar=sw/sh; $('#viewer').style.aspectRatio=`${sw} / ${sh}`; }  // visor con la forma de la cámara
-  const sc=Math.min(cw/sw,ch/sh), dw=sw*sc, dh=sh*sc, ox=(cw-dw)/2, oy=(ch-dh)/2;
-  T={ox,oy,dw,dh};
-  drawScene(vctx,el,ox,oy,dw,dh,dpr);
+  const sc0=Math.min(cw/sw,ch/sh), zs=zoomOK()?Z.s:1, dw=sw*sc0*zs, dh=sh*sc0*zs;
+  // con zoom: la foto llena el visor y no se puede arrastrar más allá de sus bordes
+  const fitO=(c,dd,f)=> dd<=c+.5 ? (c-dd)/2 : Math.min(0,Math.max(c-dd,c/2-f*dd));
+  const ox=fitO(cw,dw,Z.cx), oy=fitO(ch,dh,Z.cy);
+  if(zs>1){ Z.cx=(cw/2-ox)/dw; Z.cy=(ch/2-oy)/dh; }
+  T={ox,oy,dw,dh,sc0,cw,ch,sw,sh};
+  drawScene(vctx,el,ox,oy,dw,dh,dpr,.55,{z:zs,hide:hideMarks&&zoomOK()});
   drawBadge(vctx,cw,ch,dpr);
 }
 /* Contador grande sobre la imagen (también queda en el video grabado) */
@@ -1519,7 +1564,7 @@ function drawBadge(c,cw,ch,dpr){
   const fs=Math.round(Math.max(20*dpr,Math.min(38*dpr,cw*0.05))), pad=fs*.4;
   const lbl = S.mode==='line' ? 'cruzaron la línea'
     : (R.info.ai && isLiveSrc() && !frozen) ? countLabel(n)+' en total'
-    : countLabel(n)+(R.adds.length||R.removed.length?' · corregido':'');
+    : countLabel(n)+(R.adds.length||nRem(R)?' · corregido':'');
   c.save(); c.textBaseline='middle'; c.textAlign='left';
   c.font=`800 ${fs}px system-ui,sans-serif`; const t1=`${P.emoji} ${n}`, w1=c.measureText(t1).width;
   c.font=`600 ${Math.round(fs*.38)}px system-ui,sans-serif`; const w2=c.measureText(lbl).width;
@@ -1539,13 +1584,14 @@ function currentSource(){
   if(still) return {el:still.el,sw:still.w,sh:still.h};
   return null;
 }
-function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
+function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55,vo={}){
   c.drawImage(el,ox,oy,dw,dh);
-  if(!R) return;
+  if(!R || vo.hide) return;
+  const zs=vo.z||1;
   const k=dw/R.w;
   c.globalAlpha=ovA; c.imageSmoothingEnabled=false; c.drawImage(ov,ox,oy,dw,dh);
   c.imageSmoothingEnabled=true; c.globalAlpha=1;
-  if(R.info.ai) drawAIMarks(c,ox,oy,k,dpr); else {
+  if(R.info.ai) drawAIMarks(c,ox,oy,k,dpr,zs); else {
   // ROI
   if(S.border>0){
     c.setLineDash([8*dpr,6*dpr]); c.strokeStyle='rgba(255,255,255,.55)'; c.lineWidth=1.5*dpr;
@@ -1553,7 +1599,7 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
     c.setLineDash([]);
   }
   // marcadores
-  const fs=Math.round(11*dpr), many=R.valid.length>120;
+  const fs=Math.round(11*dpr), many=R.valid.length>120*zs*zs;   // con zoom caben los números
   c.font=`700 ${fs}px system-ui,sans-serif`; c.textAlign='center'; c.textBaseline='middle';
   let n=0;
   const label=(x,y,txt,bg)=>{ const tw=c.measureText(txt).width+8*dpr;
@@ -1622,8 +1668,8 @@ function drawScene(c,el,ox,oy,dw,dh,dpr,ovA=.55){
       c.fillStyle='#2de2c4'; c.beginPath(); c.arc(ox+t.x*k,oy+t.y*k,5*dpr,0,Math.PI*2); c.fill(); }
   }
 }
-function drawAIMarks(c,ox,oy,k,dpr){
-  const fs=Math.round(12*dpr), many=R.valid.length>40;
+function drawAIMarks(c,ox,oy,k,dpr,zs=1){
+  const fs=Math.round(12*dpr), many=R.valid.length>40*zs*zs;
   c.save(); c.font=`700 ${fs}px system-ui,sans-serif`; c.textBaseline='middle'; c.textAlign='left';
   const xMax=ox+R.w*k;
   const tag=(x,y,t,bg)=>{ const tw=c.measureText(t).width+10*dpr, th=fs*1.6, ly=y-th-2*dpr<oy?y+2*dpr:y-th-2*dpr; x=Math.max(ox,Math.min(x,xMax-tw));
@@ -1700,10 +1746,11 @@ function updateSummary(force){
     if(AI.st==='error'){ hint.innerHTML='No se pudo cargar la IA (se necesita internet la primera vez). <button class="btn sm" data-fix="retry">↻ Reintentar</button>'; hint.className='hint warn'; }
     else hint.textContent = `🤖 Descargando la IA… ${Math.round(AI.prog||0)}% (solo la primera vez, unos 15 MB)`;
   }
-  else if(S.scene==='ai' && AI.busyStill) hint.textContent='🤖 Analizando la imagen con IA…';
+  else if(S.scene==='ai' && AI.busyStill) hint.textContent= AI.tileP ? `🔬 Revisando la foto por partes con más detalle… ${Math.round(AI.tileP*100)}%` : '🤖 Analizando la imagen con IA…';
   if(!R){ $('#heroBreak').innerHTML=''; $('#colors').innerHTML=''; $('#colorsT').textContent=''; return; }
   if(R.info.needPick){ hint.textContent='👆 Toca un objeto en la imagen para elegir su color.'; hint.className='hint warn'; }
-  else if(editing){ hint.textContent='✏️ Modo corrección activo: toca la imagen.'; }
+  else if(editing){ const nA=R.adds.length, nR=nRem(R);
+    hint.textContent= edMode==='add' ? `➕ Toca los que no tengan punto.${nA||nR?` Llevas +${nA} puesto${nA===1?'':'s'} a mano y −${nR} quitado${nR===1?'':'s'}.`:''}` : `➖ Toca los puntos que sobran.${nA||nR?` Llevas +${nA} y −${nR}.`:''}`; }
   else if(R.info.lowContrast){ hint.textContent='⚠️ Poco contraste: usa un fondo liso de color opuesto al objeto y luz pareja.'; hint.className='hint warn'; }
   else if(S.mode==='line' && !isLiveSrc()){ hint.innerHTML='El cruce de línea es para video (en vivo 📹 o de la galería). Con una foto: <button class="btn sm" data-fix="image">📸 Contar la imagen</button>'; hint.className='hint warn'; }
   else if(roundSuggest() && !editing){
@@ -1791,7 +1838,7 @@ function updateSummary(force){
     $('#heroSub').textContent= R.info.ai ? `${nm} reconocid${/as$/.test(nm)?'as':'os'} por la IA`
       : `${P.name} contad${P.name.endsWith('as')?'as':'os'}${S.scene==='paint'?' · pintura/dibujo':R.info.round?' · formas redondas':''}${R.calibrated?' · calibrado':''}`;
     // desglose: automático + agregados − quitados
-    const nA=R.adds.length, nR=R.removed.reduce((a,b)=>a+(b.est||1),0);
+    const nA=R.adds.length, nR=nRem(R);
     $('#heroBreak').innerHTML = (nA||nR) && !live
       ? `Automático <b>${R.auto+nR}</b>${nA?` <span class="pl">+${nA} a mano</span>`:''}${nR?` <span class="mi">−${nR} quitado${nR>1?'s':''}</span>`:''} = <b>${R.count}</b>`
       : (R.clusters?`${R.valid.length-R.clusters} sueltos + ${R.count-(R.valid.length-R.clusters)} en ${R.clusters} cúmulo${R.clusters>1?'s':''}`:'');
@@ -1915,7 +1962,7 @@ async function startCam(){
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     video.loop=false; video.srcObject=stream; await video.play();
-    src='cam'; frozen=false; still=null; R=null; liveHist=[]; resetLine(); resetEdits();
+    src='cam'; frozen=false; still=null; R=null; liveHist=[]; resetLine(); resetEdits(); newView();
     $('#empty').style.display='none'; $('#bFreeze').hidden=false; $('#bFreeze').textContent='⏸ Congelar';
     setPill('live','En vivo'); syncSourceUI();
     const tr=stream.getVideoTracks()[0], cap=tr.getCapabilities?tr.getCapabilities():{};
@@ -1936,7 +1983,7 @@ function openVideo(file){
   stopCam(); stopVid();
   vidURL=URL.createObjectURL(file);
   video.srcObject=null; video.loop=false; video.muted=true; video.src=vidURL;
-  src='video'; frozen=false; still=null; R=null; liveHist=[]; resetLine(); resetEdits(); vidDone=false;
+  src='video'; frozen=false; still=null; R=null; liveHist=[]; resetLine(); resetEdits(); newView(); vidDone=false;
   $('#empty').style.display='none'; $('#bFreeze').hidden=false; $('#bFreeze').textContent='⏸ Pausar';
   setPill('live','Video'); syncSourceUI();
   if(S.scene==='ai'){ video.addEventListener('loadeddata',()=>stepVideo(),{once:true}); video.load(); }
@@ -2029,6 +2076,10 @@ function syncSourceUI(){
   $('#bRec').textContent = rec ? '⏹ Detener' : '⏺ Grabar';
   $('#bEdit').hidden = !still0;
   if(!still0 && editing) setEditing(false);
+  $('#bDetail').hidden = !detailOK();
+  $('#bDetail').className = 'btn'+(detail?' on':'');
+  $('#bDetail').textContent = detail ? '↩ Conteo normal' : '🔬 Más detalle';
+  zUI();
 }
 let torchOn=false;
 async function toggleTorch(){
@@ -2048,11 +2099,11 @@ function freeze(){
     if(src==='video' && !vStep) video.pause();
     frozenCv.width=video.videoWidth; frozenCv.height=video.videoHeight;
     frozenCv.getContext('2d').drawImage(video,0,0);
-    still={el:frozenCv,w:frozenCv.width,h:frozenCv.height}; frozen=true; resetEdits();
+    still={el:frozenCv,w:frozenCv.width,h:frozenCv.height}; frozen=true; resetEdits(); newView(); syncSourceUI();
     $('#bFreeze').textContent= src==='video' ? '▶ Seguir' : '▶ Reanudar'; setPill('still', src==='video'?'Pausado':'Congelado');
     reprocessStill();
   } else {
-    frozen=false; still=null; liveHist=[]; resetEdits();
+    frozen=false; still=null; liveHist=[]; resetEdits(); newView();
     if(src==='video'){ if(S.scene!=='ai') video.play(); $('#bFreeze').textContent='⏸ Pausar'; setPill('live','Video'); }
     else { $('#bFreeze').textContent='⏸ Congelar'; setPill('live','En vivo'); }
   }
@@ -2062,7 +2113,7 @@ function openPhoto(file){
   const url=URL.createObjectURL(file), img=new Image();
   img.onload=()=>{
     if(rec) rec.stop();
-    stopCam(); stopVid(); src='photo'; frozen=false; resetEdits();
+    stopCam(); stopVid(); src='photo'; frozen=false; resetEdits(); newView();
     if(RG.auto && S.scene==='round' && S.preset==='pelotas'){ S.scene=RG.from||'ai'; S.preset=RG.prev||'objetos'; saveCfg(); syncUI(); }
     RG.auto=null;
     if(S.mode==='line'){ S.mode='image'; resetLine(); saveCfg(); syncUI(); toast('Cambié a «Objetos en la imagen»: el cruce de línea es para video'); }
@@ -2074,12 +2125,16 @@ function openPhoto(file){
   img.src=url;
 }
 let rpT=0;
+// ancho con que se analiza una foto: con 🔬 más detalle se usa más de la resolución de la foto
+function stillW(){ return S.scene==='ai' ? (detail?1600:1280) : (detail?2000:1000); }
+function detailOK(){ return !!still && S.mode==='image' && (S.scene==='ai' || still.w>1150); }
 function reprocessStill(){
   clearTimeout(rpT);
-  rpT=setTimeout(()=>{ if(still){ processFrom(still.el,still.w,still.h,S.scene==='ai'?1280:1000,true); updateSummary(true); } },40);
+  rpT=setTimeout(()=>{ if(still){ processFrom(still.el,still.w,still.h,stillW(),true); updateSummary(true); } },40);
 }
 function resetLine(){ tracks=[]; lineCount=0; lineStart=0; nextId=1; resetAT(); }
 function resetEdits(){ E=[]; EH=[]; }
+function newView(){ detail=false; detailPrev=null; hideMarks=false; zReset(); }   // foto nueva: sin zoom y con el conteo normal
 
 /* ---------- Bucle principal ---------- */
 let lastProc=0, procMs=60;
@@ -2094,9 +2149,67 @@ function loop(t){
   render(); animateNumber();
 }
 
+/* ---------- Zoom de la foto: pellizcar, arrastrar, rueda del mouse y botones ＋ － ---------- */
+function zoomOK(){ return !!still && !(isLiveSrc() && !frozen); }
+const ZMAX=8;
+function zoomAt(s1,px,py){   // px,py: punto del visor (en pixeles del canvas) que queda fijo
+  if(!zoomOK() || !T.dw) return;
+  const u=(px-T.ox)/T.dw, v=(py-T.oy)/T.dh, s=Math.max(1,Math.min(ZMAX,s1));
+  const dw=T.sw*T.sc0*s, dh=T.sh*T.sc0*s;
+  Z.s=s; Z.cx=(T.cw/2-(px-u*dw))/dw; Z.cy=(T.ch/2-(py-v*dh))/dh;
+  if(s===1){ Z.cx=.5; Z.cy=.5; }
+  zUI();
+}
+function zReset(){ Z.s=1; Z.cx=.5; Z.cy=.5; zUI(); }
+function zUI(){
+  const ok=zoomOK();
+  $('#zbar').hidden=!ok;
+  const zz=ok && Z.s>1.01;
+  $('#bZfit').hidden=!zz; $('#bZout').hidden=!zz;
+  $('#bZfit').textContent=zz?(Z.s<2?Z.s.toFixed(1):Math.round(Z.s))+'×':'⤢';   // muestra el aumento; tocarlo vuelve a la foto completa
+  $('#bMarks').className=hideMarks?'on':''; $('#bMarks').textContent=hideMarks?'🙈':'👁';
+  $('#bMarks').title=hideMarks?'Volver a mostrar los puntos':'Ver la foto sin puntos';
+  view.style.touchAction= zz ? 'none' : 'pan-y';   // con zoom, un dedo mueve la foto (no la página)
+}
+const vpx=e=>{ const r=view.getBoundingClientRect(), k=view.width/r.width; return [(e.clientX-r.left)*k,(e.clientY-r.top)*k]; };
+const PTR=new Map(); let GZ=null, gestT=0;
+view.addEventListener('pointerdown',e=>{
+  if(!zoomOK()) return;
+  PTR.set(e.pointerId,vpx(e));
+  if(PTR.size===2){ const [a,b]=[...PTR.values()], m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    GZ={pinch:true, d:Math.hypot(a[0]-b[0],a[1]-b[1])||1, s:Z.s, u:(m[0]-T.ox)/T.dw, v:(m[1]-T.oy)/T.dh}; gestT=performance.now(); }
+  else if(PTR.size===1) GZ={pan:true, p:vpx(e), cx:Z.cx, cy:Z.cy, moved:false};
+});
+view.addEventListener('pointermove',e=>{
+  if(!PTR.has(e.pointerId) || !GZ) return;
+  const p=vpx(e); PTR.set(e.pointerId,p);
+  if(GZ.pinch && PTR.size>=2){
+    const [a,b]=[...PTR.values()], m=[(a[0]+b[0])/2,(a[1]+b[1])/2], s=Math.max(1,Math.min(ZMAX,GZ.s*Math.hypot(a[0]-b[0],a[1]-b[1])/GZ.d));
+    const dw=T.sw*T.sc0*s, dh=T.sh*T.sc0*s;   // el punto de la foto entre los dedos los sigue
+    Z.s=s; Z.cx=(T.cw/2-(m[0]-GZ.u*dw))/dw; Z.cy=(T.ch/2-(m[1]-GZ.v*dh))/dh; zUI(); gestT=performance.now(); e.preventDefault();
+  } else if(GZ.pan && Z.s>1){
+    const dx=p[0]-GZ.p[0], dy=p[1]-GZ.p[1], k=view.width/view.getBoundingClientRect().width;
+    if(!GZ.moved && Math.hypot(dx,dy)<8*k) return;
+    GZ.moved=true; Z.cx=GZ.cx-dx/T.dw; Z.cy=GZ.cy-dy/T.dh; gestT=performance.now();
+  }
+});
+const ptrEnd=e=>{ PTR.delete(e.pointerId);
+  if(GZ && GZ.pinch && PTR.size===1){ const q=[...PTR.values()][0]; GZ={pan:true,p:q,cx:Z.cx,cy:Z.cy,moved:true}; }   // sigue moviendo con el dedo que queda
+  else if(!PTR.size) GZ=null; };
+view.addEventListener('pointerup',ptrEnd); view.addEventListener('pointercancel',ptrEnd);
+view.addEventListener('wheel',e=>{
+  if(!zoomOK()) return; e.preventDefault();
+  const [px,py]=vpx(e); zoomAt(Z.s*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),px,py);
+},{passive:false});
+$('#bZin').onclick=()=>zoomAt(Z.s*1.6,T.cw/2,T.ch/2);
+$('#bZout').onclick=()=>zoomAt(Z.s/1.6,T.cw/2,T.ch/2);
+$('#bZfit').onclick=zReset;
+$('#bMarks').onclick=()=>{ hideMarks=!hideMarks; zUI(); toast(hideMarks?'Foto sin puntos: toca 🙈 para volver a verlos':'Puntos visibles'); };
+
 /* ---------- Toque: elegir color ---------- */
 view.addEventListener('click',e=>{
   if(!lastImg||!R) return;
+  if(performance.now()-gestT<350) return;   // fue un pellizco o un arrastre, no un toque
   const r=view.getBoundingClientRect(), dpr=view.width/r.width;
   const px=(e.clientX-r.left)*dpr, py=(e.clientY-r.top)*dpr;
   const k=T.dw/R.w, wx=Math.round((px-T.ox)/k), wy=Math.round((py-T.oy)/k);
@@ -2131,48 +2244,69 @@ function labAt(x,y,rad){
     const id=R.lab[yy*w+xx]; if(id) return {id,x:xx,y:yy}; }
   return null;
 }
-function editAtAI(wx,wy,rTap){
-  const rAdd=Math.max(rTap,(R.rRef||0)*.6);
-  let bi=-1, bd=1e9;
-  E.forEach((o,i)=>{ if(o.t!=='add') return; const dd=Math.hypot(o.x*R.w-wx,o.y*R.h-wy); if(dd<rAdd&&dd<bd){bd=dd;bi=i;} });
-  if(bi>=0){ E.splice(bi,1); return afterEdit('Quitado el agregado'); }
-  const opIn=(t,b)=>E.findIndex(o=>o.t===t && inBox(b,o.x*R.w,o.y*R.h));
-  const rm=boxAt(R.removed,wx,wy);
-  if(rm){ const j=opIn('del',rm); if(j>=0){ E.splice(j,1); return afterEdit(cap(rm.es)+' restaurado'); } }
-  const b=boxAt(R.valid,wx,wy);
-  if(b){
-    if(b.inc){ const j=opIn('inc',b); if(j>=0){ E.splice(j,1); return afterEdit('Ya no se cuenta'); } }
-    E.push({t:'del',x:wx/R.w,y:wy/R.h}); return afterEdit(`Quitado: ${b.es}`);
-  }
-  const o=boxAt(R.others,wx,wy)||boxAt(R.maybe,wx,wy);
-  if(o){ E.push({t:'inc',x:wx/R.w,y:wy/R.h}); return afterEdit(`Incluido: ${o.es} ✓`); }
-  E.push({t:'add',x:wx/R.w,y:wy/R.h}); afterEdit('+1 agregado');
-}
 function editAt(wx,wy,rTap){
   EH.push(JSON.stringify(E)); if(EH.length>80) EH.shift();
-  if(R.info.ai) return editAtAI(wx,wy,rTap);
-  const opId=o=>R.lab[Math.min(R.h-1,Math.round(o.y*R.h))*R.w+Math.min(R.w-1,Math.round(o.x*R.w))];
-  // 1) tocar un "agregado" lo quita
-  const rAdd=Math.max(rTap,R.rRef||0);
+  if(hideMarks){ hideMarks=false; zUI(); }   // para corregir hay que ver los puntos
+  if(R.info.ai) return edMode==='del' ? editDelAI(wx,wy,rTap) : editAddAI(wx,wy);
+  return edMode==='del' ? editDel(wx,wy,rTap) : editAdd(wx,wy,rTap);
+}
+const opId=o=>R.lab[Math.min(R.h-1,Math.round(o.y*R.h))*R.w+Math.min(R.w-1,Math.round(o.x*R.w))];
+function nearAdd(wx,wy,rad){   // punto agregado a mano más cercano al toque
   let bi=-1, bd=1e9;
-  E.forEach((o,i)=>{ if(o.t!=='add') return; const dd=Math.hypot(o.x*R.w-wx,o.y*R.h-wy); if(dd<rAdd&&dd<bd){bd=dd;bi=i;} });
-  if(bi>=0){ E.splice(bi,1); return afterEdit('Quitado el agregado'); }
-  const hit=labAt(wx,wy,Math.max(2,Math.round(rTap/3)));
-  if(hit){ const id=hit.id, at={x:hit.x/R.w,y:hit.y/R.h};
-    // 2) deshacer una corrección previa sobre este objeto
-    const j=E.findIndex(o=>o.t!=='add' && opId(o)===id);
-    if(j>=0){ const t=E[j].t; E.splice(j,1); return afterEdit(t==='del'?'Objeto restaurado':'Vuelve a ignorarse'); }
-    const b=R.valid.find(b=>b.id===id);
-    if(b){ E.push({t:'del',...at}); return afterEdit(b.est>1?`Quitado (cúmulo de ${b.est})`:'Objeto quitado'); }
-    const f=R.flat.find(b=>b.id===id);
-    if(f){ E.push({t:'inc',...at}); return afterEdit('Incluido ✓'); }
+  E.forEach((o,i)=>{ if(o.t!=='add') return; const dd=Math.hypot(o.x*R.w-wx,o.y*R.h-wy); if(dd<rad&&dd<bd){bd=dd;bi=i;} });
+  return bi;
+}
+function noEdit(msg){ EH.pop(); toast(msg); }
+/* ➕ Poner punto: siempre suma (no quita nada aunque se toque encima de otro); en uno quitado o descartado, lo vuelve a contar */
+function editAdd(wx,wy,rTap){
+  const hit=labAt(wx,wy,Math.max(1,Math.round(rTap/4)));
+  if(hit){ const id=hit.id;
+    if(R.removed.some(b=>b.id===id) && E.some(o=>(o.t==='del'||o.t==='dec') && opId(o)===id)){
+      E=E.filter(o=>!((o.t==='del'||o.t==='dec') && opId(o)===id)); return afterEdit('Vuelve a contarse ✓'); }
+    if(R.flat.some(b=>b.id===id)){ E.push({t:'inc',x:hit.x/R.w,y:hit.y/R.h}); return afterEdit('Incluido ✓'); }
   }
-  // 3) espacio vacío (o una mancha descartada por tamaño): agregar uno a mano
-  E.push({t:'add',x:wx/R.w,y:wy/R.h}); afterEdit('+1 agregado');
+  E.push({t:'add',x:wx/R.w,y:wy/R.h}); afterEdit('+1 punto');
+}
+/* ➖ Quitar punto: un punto puesto a mano, uno de un grupo (el grupo vale uno menos) o un objeto suelto */
+function editDel(wx,wy,rTap){
+  const bi=nearAdd(wx,wy,Math.max(rTap,(R.rRef||0)*.7));
+  if(bi>=0){ E.splice(bi,1); return afterEdit('Punto quitado'); }
+  const hit=labAt(wx,wy,Math.max(2,Math.round(rTap/3)));
+  const b=hit && R.valid.find(v=>v.id===hit.id);
+  if(!b) return noEdit('Ahí no hay ningún punto: toca encima del punto que sobra');
+  const at={x:hit.x/R.w,y:hit.y/R.h};
+  if(b.inc){ const j=E.findIndex(o=>o.t==='inc' && opId(o)===b.id); if(j>=0){ E.splice(j,1); return afterEdit('Ya no se cuenta'); } }
+  if(b.est>1){ E.push({t:'dec',...at}); return afterEdit(`−1 · en ese grupo quedan ${b.est-1}`); }
+  E.push({t:'del',...at}); afterEdit('Punto quitado');
+}
+function editAddAI(wx,wy){
+  const rm=boxAt(R.removed,wx,wy), j=rm?E.findIndex(o=>o.t==='del' && inBox(rm,o.x*R.w,o.y*R.h)):-1;
+  if(j>=0){ E.splice(j,1); return afterEdit(cap(rm.es)+' vuelve a contarse ✓'); }
+  const o=!boxAt(R.valid,wx,wy) && (boxAt(R.others,wx,wy)||boxAt(R.maybe,wx,wy));
+  if(o){ E.push({t:'inc',x:wx/R.w,y:wy/R.h}); return afterEdit(`Incluido: ${o.es} ✓`); }
+  E.push({t:'add',x:wx/R.w,y:wy/R.h}); afterEdit('+1 punto');
+}
+function editDelAI(wx,wy,rTap){
+  const bi=nearAdd(wx,wy,Math.max(rTap,(R.rRef||0)*.6));
+  if(bi>=0){ E.splice(bi,1); return afterEdit('Punto quitado'); }
+  const b=boxAt(R.valid,wx,wy);
+  if(!b) return noEdit('Ahí no hay ningún punto: toca encima del que sobra');
+  if(b.inc){ const j=E.findIndex(o=>o.t==='inc' && inBox(b,o.x*R.w,o.y*R.h)); if(j>=0){ E.splice(j,1); return afterEdit('Ya no se cuenta'); } }
+  E.push({t:'del',x:wx/R.w,y:wy/R.h}); afterEdit(`Quitado: ${b.es}`);
 }
 function afterEdit(msg){ toast(msg); reprocessStill(); }
+function edLegend(){
+  const dots=R && !R.info.ai && marksDot();
+  $('#segEd').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===edMode));
+  $('#edLg').innerHTML = (edMode==='add'
+    ? 'Toca cada uno que <b>no tenga punto</b>: se suma uno. Si hay dos juntos con un solo punto, toca el que falta.'
+    : 'Toca el <b>punto que sobra</b>: se resta uno (en un grupo, se resta solo uno del grupo).')
+    + ' Para ver mejor, <b>acerca la foto</b> con dos dedos o con ＋.'
+    + `<br>${dots?'<i style="background:#3dff7a"></i>detectado<i style="background:#ffb547"></i>en grupo':'<i style="background:#2de2c4"></i>detectado'}<i style="background:#a78bfa"></i>puesto a mano<i style="background:#8a9aa6"></i>quitado`;
+}
 function setEditing(on){
   editing=on && !!still && S.mode==='image';
+  if(editing) edLegend();
   $('#editBar').hidden=!editing;
   $('#bEdit').className='btn'+(editing?' on':'');
   view.style.cursor=editing?'crosshair':'';
@@ -2185,11 +2319,13 @@ function saveRecord(){
   if(!R){ toast('Primero abre la cámara o una foto'); return; }
   const P=PRESETS[S.preset], tc=document.createElement('canvas');
   const w=220, h=Math.round(w*view.height/view.width)||160; tc.width=w; tc.height=h;
+  const z0={...Z}, h0=hideMarks; Z.s=1; hideMarks=false; render();   // la miniatura muestra la foto completa con sus puntos
   tc.getContext('2d').drawImage(view,0,0,w,h);
+  Object.assign(Z,z0); hideMarks=h0; render();
   const still0=S.mode==='image' && !(isLiveSrc()&&!frozen);
   const colors= R.info.ai ? (S.mode==='image' ? R.types.map(t=>`${t.n} ${pl(t.es,t.n)}`).join(', ') : '')
     : S.mode==='image'&&R.colors&&R.colors.length>1 ? R.colors.map(c=>`${c.name} ${c.n}`).join(', ') : '';
-  const nR=(R.removed||[]).reduce((a,b)=>a+(b.est||1),0), nA=(R.adds||[]).length;
+  const nR=nRem(R), nA=(R.adds||[]).length;
   const fix=still0&&(nA||nR) ? `auto ${R.auto+nR}${nA?' +'+nA:''}${nR?' −'+nR:''}` : '';
   const place=($('#place').value||'').trim();
   if(place){ S.place=place; saveCfg(); }
@@ -2243,6 +2379,7 @@ function bindRange(id,key){
 }
 function syncUI(){
   document.body.className=`m-${S.mode} s-${S.scene}${S.det==='color'&&(S.scene==='real'||S.scene==='paint')?' d-color':''}`;
+  $('#bDetail').hidden=!detailOK();
   $('#fishTip').hidden=!(S.preset==='alevines' && S.scene==='real');
   $('#fishTip2').hidden=!(S.preset==='salmones' && S.scene==='real');
   $('#vRoundR').textContent=S.roundR?'aprendido (toca otra para cambiarlo)':'automático (toca una para enseñármelo)';
@@ -2281,6 +2418,13 @@ $$('[data-act=shootVid]').forEach(b=>b.onclick=()=>$('#fileVid').click());
 $('#bRec').onclick=toggleRec;
 $('#bEdit').onclick=()=>setEditing(!editing);
 $('#bEdDone').onclick=()=>setEditing(false);
+$('#segEd').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; edMode=b.dataset.v; edLegend(); updateSummary(true); };
+$('#bDetail').onclick=()=>{
+  if(!detailOK()) return;
+  detailPrev=target; detail=!detail; syncSourceUI();
+  if(detail) toast('🔬 Contando de nuevo con más detalle…');
+  reprocessStill();
+};
 $('#bUndo').onclick=()=>{ if(!EH.length){ toast('Nada que deshacer'); return; } E=JSON.parse(EH.pop()); reprocessStill(); };
 $('#bClrEd').onclick=()=>{ if(!E.length) return; EH.push(JSON.stringify(E)); E=[]; reprocessStill(); toast('Correcciones borradas'); };
 $('#hint').addEventListener('click',e=>{ const b=e.target.closest('[data-fix]'); if(!b) return;
