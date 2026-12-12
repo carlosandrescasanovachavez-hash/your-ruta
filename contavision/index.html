@@ -182,11 +182,21 @@ button.cchip{cursor:pointer;color:inherit;font:inherit}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;background:#0b2a40;border:1px solid var(--brd);
   padding:12px 16px;border-radius:14px;font-size:14px;max-width:92vw;transition:.3s;z-index:9;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* pestañas entre módulos: General (esta página) y Salmonídeos (salmonideos/index.html, independiente) */
+.cvtabs{display:flex;gap:6px;max-width:1200px;margin:0 auto;padding:10px 16px 0}
+.cvtabs a{flex:0 0 auto;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;
+  color:var(--mut);border:1px solid var(--brd);background:var(--glass)}
+.cvtabs a[aria-current]{color:#04202f;background:var(--acc);border-color:var(--acc)}
 </style>
 </head>
 <body class="m-image">
 <div class="aurora"></div>
 <canvas id="bg"></canvas>
+
+<nav class="cvtabs" aria-label="Módulos de ContaVisión">
+  <a href="index.html" aria-current="page">ContaVisión General</a>
+  <a href="salmonideos/index.html">🐟 Salmonídeos</a>
+</nav>
 
 <header>
   <div class="logo">

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b4f5c">
+<meta name="contavision-app" content="salmonideos">
+<meta name="description" content="ContaVisión Salmonídeos: conteo de alevines, smolt y juveniles desde una foto, con corrección manual.">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<title>ContaVisión Salmonídeos · Conteo de peces</title>
+<link rel="stylesheet" href="css/sal.css">
+</head>
+<body>
+<nav class="pestanas" aria-label="Módulos de ContaVisión">
+  <a href="../index.html">ContaVisión General</a>
+  <a class="on" aria-current="page">🐟 Salmonídeos</a>
+</nav>
+
+<header class="cab">
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 48 48" width="30" height="30"><path d="M6 24c6-9 16-12 26-8l8-6v28l-8-6c-10 4-20 1-26-8z" fill="#fff"/><circle cx="16" cy="22" r="2.6" fill="#0b4f5c"/></svg>
+  </div>
+  <div>
+    <h1>ContaVisión <b>Salmonídeos</b></h1>
+    <p>Conteo de peces para pisciculturas</p>
+  </div>
+  <span class="chip" id="chipRed" hidden></span>
+</header>
+
+<main>
+ <div class="col1">
+  <section class="panel" id="pFoto" aria-label="Foto">
+    <div class="carga">
+      <label class="btn pri grande">📸 Tomar foto<input type="file" accept="image/*" capture="environment" id="inCam" hidden></label>
+      <label class="btn grande">🖼️ Elegir foto<input type="file" accept="image/*" id="inGal" hidden></label>
+    </div>
+
+    <div class="marco" id="marco">
+      <canvas id="lienzo" aria-label="Foto con los peces marcados"></canvas>
+      <div class="vacio" id="vacio">
+        <div class="ico">🐟</div>
+        <p><b>Toma o elige una foto</b> de la bandeja con alevines, desde arriba y con luz pareja.</p>
+        <p class="peq">Funciona con fotos del teléfono (Android) o del computador. La foto original no se modifica.</p>
+      </div>
+      <div class="zoom" id="zoom" hidden>
+        <button id="bZmas" title="Acercar (o pellizca con dos dedos)" aria-label="Acercar">＋</button>
+        <button id="bZmenos" title="Alejar" aria-label="Alejar" hidden>－</button>
+        <button id="bZnivel" class="nivel" title="Ver la foto completa" aria-label="Ver la foto completa" hidden>1×</button>
+        <button id="bMarcas" title="Ver la foto sin puntos" aria-label="Ver la foto sin puntos">👁</button>
+      </div>
+      <div class="ocupado" id="ocupado" hidden><span class="rueda"></span><span id="ocupadoTxt">Contando…</span></div>
+    </div>
+    <p class="infofoto" id="infoFoto"></p>
+
+    <div class="herr" id="herr" hidden>
+      <button class="btn" id="bRecortar">✂️ Recortar</button>
+      <button class="btn" id="bAjustes">⚙️ Ajustes</button>
+      <button class="btn pri" id="bContar">▶ Contar peces</button>
+    </div>
+
+    <div class="sub" id="pRecorte" hidden>
+      <p><b>Recortar:</b> arrastra un dedo sobre la foto para marcar la zona que se cuenta (por ejemplo, solo el fondo de la bandeja). Con dos dedos acercas o mueves la foto.</p>
+      <div class="fila">
+        <button class="btn" id="bRecQuitar">Quitar recorte</button>
+        <button class="btn ok" id="bRecListo">✓ Listo</button>
+      </div>
+    </div>
+
+    <div class="sub" id="pAjustes" hidden>
+      <label class="rango">☀️ Brillo <output id="oBrillo">100%</output><input type="range" id="rBrillo" min="50" max="200" step="5" value="100"></label>
+      <label class="rango">🌓 Contraste <output id="oContraste">100%</output><input type="range" id="rContraste" min="50" max="250" step="5" value="100"></label>
+      <label class="chk"><input type="checkbox" id="cAplicar"> Usar brillo y contraste también al contar <span class="peq">(si no, solo sirven para ver mejor)</span></label>
+      <div class="det">
+        <span>Detalle del conteo</span>
+        <div class="seg" id="segDetalle" role="group" aria-label="Detalle del conteo">
+          <button data-v="normal" class="on">Normal</button>
+          <button data-v="alto">Alto</button>
+        </div>
+      </div>
+      <p class="peq">«Alto» usa más resolución de la foto (más lento). No siempre cuenta mejor: compara y revisa los puntos.</p>
+      <div class="fila"><button class="btn" id="bAjReset">Restablecer</button><button class="btn ok" id="bAjListo">✓ Listo</button></div>
+    </div>
+
+    <div class="edicion" id="pEdit" hidden>
+      <div class="seg cuatro" id="segModo" role="group" aria-label="Qué hace un toque">
+        <button data-v="agregar" class="on">➕ Falta un pez</button>
+        <button data-v="no-es-pez">➖ No es pez</button>
+        <button data-v="duplicado">⧉ Duplicado</button>
+        <button data-v="mirar">✋ Solo mirar</button>
+      </div>
+      <p class="ayuda" id="edAyuda"></p>
+      <div class="fila">
+        <button class="btn" id="bDeshacer" disabled>↶ Deshacer</button>
+        <button class="btn" id="bRehacer" disabled>↷ Rehacer</button>
+        <button class="btn suave" id="bBorrarCorr" disabled>Borrar correcciones</button>
+      </div>
+      <p class="leyenda">
+        <i style="background:#22e07a"></i>detectado <i style="background:#ffb020"></i>en grupo (posición estimada)
+        <i style="background:#a78bfa"></i>agregado a mano <i class="x">✕</i>no es pez <i class="x d">⧉</i>duplicado
+      </p>
+    </div>
+  </section>
+ </div>
+
+ <div class="col2">
+  <section class="panel" id="pRes" aria-live="polite">
+    <h2>Resultado</h2>
+    <div class="totales">
+      <div class="final"><span id="nFinal">—</span><small>Conteo final<br>(corregido por el operario)</small></div>
+      <div class="auto"><span id="nAuto">—</span><small>Conteo automático<br>original</small></div>
+    </div>
+    <ul class="desglose" id="desglose"></ul>
+    <p class="metodo" id="metodo">Toma o elige una foto y toca <b>▶ Contar peces</b>.</p>
+    <p class="aviso-viejo" id="avisoViejo" hidden></p>
+    <div class="fila" id="accRes" hidden>
+      <button class="btn pri" id="bAbrirGuardar">💾 Guardar muestra</button>
+      <button class="btn" id="bDescargar">⬇️ Imagen anotada</button>
+    </div>
+  </section>
+
+  <section class="panel" id="pGuardar" hidden>
+    <h2>Guardar muestra</h2>
+    <div class="form">
+      <label>Identificador<input id="fId" autocomplete="off"></label>
+      <label>Lote / estanque<input id="fLote" list="lLotes" placeholder="Ej.: Estanque 3, bandeja 2" autocomplete="off"><datalist id="lLotes"></datalist></label>
+      <label>Etapa
+        <select id="fEtapa"><option value="alevin">Alevín</option><option value="smolt">Smolt</option><option value="juvenil">Juvenil</option><option value="otro">Otra</option></select>
+      </label>
+      <label>Fecha de captura<input type="datetime-local" id="fFecha"></label>
+      <label class="ancho">Notas<textarea id="fNotas" rows="2" placeholder="Opcional"></textarea></label>
+    </div>
+    <p class="peq">Se guarda en este equipo: la foto original sin cambios, la foto anotada, el conteo automático y tus correcciones.</p>
+    <div class="fila"><button class="btn" id="bCancelarGuardar">Cancelar</button><button class="btn ok" id="bGuardar">💾 Guardar</button></div>
+  </section>
+
+  <section class="panel" id="pIA">
+    <h2>🤖 IA especializada en salmónidos</h2>
+    <p class="estado-ia" id="estadoIA"><span class="badge pend">Pendiente de entrenamiento</span></p>
+    <p class="peq" id="detalleIA">Todavía no existe un modelo entrenado y validado con fotos reales. Mientras tanto se usa el <b>conteo clásico</b> (procesamiento de imagen, sin IA). Las muestras que guardes y corrijas servirán para entrenarla más adelante.</p>
+  </section>
+
+  <section class="panel" id="pHist">
+    <div class="titfila"><h2>Muestras guardadas</h2><button class="btn peq-btn" id="bCsv" disabled>⬇️ CSV</button></div>
+    <ul class="historial" id="historial"><li class="vacia">Aún no hay muestras guardadas en este equipo.</li></ul>
+    <p class="peq" id="espacio"></p>
+  </section>
+ </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

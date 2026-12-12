@@ -3,7 +3,20 @@
 Contador de objetos por cámara, foto o video. Funciona en el navegador del celular,
 **sin instalar nada y sin cuentas**: la configuración y el historial quedan en el propio teléfono.
 
-## Qué hace
+## Módulos
+
+- **ContaVisión General** (`index.html`): pelotas, personas, objetos, piedras, pinturas, peces… (todo lo de abajo).
+- **🐟 ContaVisión Salmonídeos** (`salmonideos/index.html`): módulo **independiente** para contar alevines,
+  smolt y juveniles en una foto, con corrección del operario (*Falta un pez*, *No es pez*, *Duplicado*,
+  deshacer/rehacer), **conteo automático original** separado del **conteo final corregido**, zoom, recorte,
+  brillo/contraste y un banco de muestras en el teléfono (foto original intacta, imagen anotada, CSV).
+  No comparte configuración ni historial con General. La IA especializada en salmónidos está
+  **pendiente de entrenamiento**: mientras tanto cuenta con el método clásico (sin IA) y lo dice.
+  Detalles: [`docs/salmonideos.md`](docs/salmonideos.md) y [`salmonideos/modelos/README.md`](salmonideos/modelos/README.md).
+
+Las dos páginas tienen pestañas arriba para pasar de una a otra.
+
+## Qué hace (General)
 
 - **Contar objetos en una imagen**: foto, galería, cámara en vivo o un cuadro pausado de un video.
 - **Cuatro formas de reconocer** (en *¿Qué hay en la imagen?*):
