@@ -26,10 +26,16 @@ Contador de objetos por cámara, foto o video. Funciona en el navegador del celu
   - **⚪ Redondos · montón**: para pelotas, frutas, monedas o tapas amontonadas, aunque se toquen y el
     fondo sea desordenado. Busca formas circulares de un mismo tamaño (sin IA, funciona sin internet).
     **Toca una** para enseñarle el tamaño exacto; *↺ Tamaño automático* vuelve a calcularlo solo.
-    Si con IA se abre una foto de un montón de cosas redondas que la IA no distingue, la app cambia sola a
-    este modo (con un botón para volver a IA).
+    Si se abre una foto de un montón de cosas redondas (pelotas, **canicas**, frutas) con 🤖 IA (que las
+    confunde con "donas" o "bol") o con 📄 Fondo liso (donde, como se tocan, se ven como una sola mancha
+    gigante), la app cambia sola a este modo, solo para esa foto, con un botón para volver. Se decide por la
+    fuerza típica de los círculos (en un montón casi todos son claros; en una escena común, como una
+    bicicleta, solo unos pocos), así que no se cambia en fotos de personas, animales o vehículos.
+    Los círculos "fantasma" que se forman en el hueco entre dos objetos que se tocan se descartan.
+    En la foto de 28 canicas: IA → 28, Fondo liso → 28, Redondos → 28 (antes: 19 "donas", 1 y 31).
   - **📄 Fondo liso**: para piedras, semillas o piezas sobre una hoja blanca; usa la sombra para ignorar
-    dibujos y manchas. Si la imagen no tiene un fondo liso, la app lo avisa y ofrece pasar a IA.
+    dibujos y manchas. Si la imagen no tiene un fondo liso, la app lo avisa y ofrece pasar a IA. Si muchos
+    objetos se tocan y forman una mancha enorme, avisa (*Confianza baja*) en vez de dar un número falso.
     - **🐟 Alevines**: para alevines en una bandeja blanca con poca agua (no exige sombra). Detecta cuerpos
       delgados y transparentes; los grupos encimados se estiman por superficie y por la cantidad de ojos
       (que casi no se tapan) y se muestran en naranjo con números como `5–7`, más un **rango probable**.

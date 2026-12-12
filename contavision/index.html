@@ -956,6 +956,7 @@ function blobCores(B,lo,peak){   // zonas con distancia ≥ lo que alcanzan ≥ 
 /* ---------- Redondos: pelotas, frutas o monedas amontonadas ----------
    Transformada de Hough guiada por el gradiente de color: cada borde "vota" por el centro del círculo al que pertenecería.
    Funciona aunque los objetos se toquen y el fondo tenga muchos colores. o.r = radio esperado (px) o automático. */
+let GHOST=.45;   // fracción de un círculo tapada por otros más seguros desde la que se toma como "fantasma"
 function houghRound(d, W, H, o={}){
   const s=Math.min(1,420/Math.max(W,H)), w=Math.max(8,Math.round(W*s)), h=Math.max(8,Math.round(H*s)), N=w*h;
   const ch=[new Float32Array(N),new Float32Array(N),new Float32Array(N)], cnt=new Float32Array(N);
@@ -1021,7 +1022,15 @@ function houghRound(d, W, H, o={}){
   const top=keep.slice(0,Math.max(3,Math.ceil(keep.length*.3))).map(c=>c.s), ref=top.length?top[Math.floor(top.length/2)]:0;
   const cut=Math.max(.25, ref*(o.rel||.5));
   keep=keep.filter(c=>c.s>=cut);
-  return {circles:keep.map(c=>({x:(c.x+.5)/s, y:(c.y+.5)/s, r:c.r/s, s:c.s})), r:R0/s, cut};
+  // un círculo "fantasma" se forma en el hueco entre dos objetos reales: la mitad o más de él queda dentro de otros más seguros
+  const kept=[], dropped=[];
+  for(const c of keep){ let ins=0,tot=0;
+    for(let a=-3;a<=3;a++) for(let b2=-3;b2<=3;b2++){ const px=c.x+a/3*c.r*.9, py=c.y+b2/3*c.r*.9;
+      if((px-c.x)**2+(py-c.y)**2>(c.r*.9)**2) continue; tot++;
+      if(kept.some(q=>(px-q.x)**2+(py-q.y)**2<(q.r*.95)**2)) ins++; }
+    c.ins=tot?ins/tot:0; if(c.ins<GHOST) kept.push(c); else dropped.push(c); }
+  keep=kept;
+  return {circles:keep.map(c=>({x:(c.x+.5)/s, y:(c.y+.5)/s, r:c.r/s, s:c.s, ins:c.ins})), r:R0/s, cut, dropped:dropped.map(c=>({x:(c.x+.5)/s, y:(c.y+.5)/s, r:c.r/s, s:c.s, ins:c.ins}))};
 }
 function analyzeRound(img,useEdits){
   const w=img.width, h=img.height, d=img.data, N=w*h, md=Math.min(w,h);
@@ -1085,12 +1094,13 @@ function analyze(img, useEdits){
     const L=labelBlobs(m,w,h);
     const minA= fish ? Math.max(4,N*2e-5) : Math.max(3, minFrac()*N), maxA=0.35*roiA;
     const valid=L.blobs.filter(b=>b.area>=minA && b.area<=maxA);
+    const giant=L.blobs.reduce((a,b)=>a+(b.area>maxA?b.area:0),0)/roiA;   // muchos objetos pegados = una sola mancha enorme
     // descarta "polvo": manchas mucho más chicas que el objeto típico
     // mediana ponderada por superficie en peces: muchas motitas de reflejo no deben achicar el "tamaño típico"
     const ref0=S.refFrac? S.refFrac*N : fish&&water ? wmed(valid.map(b=>b.area))*.6 : median(valid.map(b=>b.area));
     const dust=fish&&!water?.07:DUST;   // peces de costado: admite alevines chicos entre los grandes
     for(let i=valid.length-1;i>=0;i--) if(valid[i].area<dust*ref0) valid.splice(i,1);
-    return {L,valid,ref0};
+    return {L,valid,ref0,giant};
   };
   // Umbral estable (peces, foto quieta): se cuenta con 9 umbrales alrededor del normal y se elige el del tramo donde
   // la cuenta casi no cambia. Con un umbral muy alto cada pez se parte en trozos; muy bajo, se juntan con reflejos.
@@ -1141,7 +1151,8 @@ function analyze(img, useEdits){
   }
 
   if(fish) info.fish=true;
-  const {L,valid,ref0}=segment(mask);
+  const {L,valid,ref0,giant}=segment(mask);
+  if(giant>.12 && !fish) info.merged=giant;
   let flat=[];
   if(S.mode==='image' && S.flat && S.scene!=='paint' && !fish && valid.length){
     let dk=info.dk; if(!dk){ const tmp={}; bgScore(d,w,h,tmp,true); dk=tmp.dk; }
@@ -1305,8 +1316,9 @@ function analyze(img, useEdits){
 
 function buildOverlay(R){
   if(ov.width!==R.w||ov.height!==R.h){ ov.width=R.w; ov.height=R.h; }
-  if(!R.lab){ octx.clearRect(0,0,ov.width,ov.height); return; }
-  const kind=new Uint8Array(R.nLab+1);
+  // Redondos: basta el contorno (el relleno teñía las canicas/pelotas y no se veían sus colores)
+  if(!R.lab || R.info.round){ octx.clearRect(0,0,ov.width,ov.height); return; }
+  const kind=new Uint8Array(R.nLab+1), soft=marksDot()?.45:1;   // con punto y número, relleno suave
   for(const b of R.valid) kind[b.id]=b.est>1?2:1;
   for(const b of R.flat) kind[b.id]=3;
   for(const b of R.removed) kind[b.id]=4;
@@ -1320,6 +1332,7 @@ function buildOverlay(R){
     else if(kk===4){p[j]=120;p[j+1]=135;p[j+2]=145;p[j+3]=150;}
     else if(kk===5){p[j]=167;p[j+1]=139;p[j+2]=250;p[j+3]=150;}
   }
+  if(soft<1) for(let j=3;j<p.length;j+=4) p[j]=p[j]*soft;
   octx.putImageData(im,0,0);
 }
 
@@ -1338,24 +1351,36 @@ function finishFrame(){
   if(R.info.ai && live) aiTrack(R);
   else if(S.mode==='line' && live) updateTracks(R);
   else if(live){ liveHist.push(R.count); if(liveHist.length>9) liveHist.shift(); }
-  if(R.info.ai && still && !live) roundGuess();
+  if(still && !live && (R.info.ai || R.info.merged)) roundGuess();
   updateSummary();
 }
 /* Con IA y una foto: si parece un montón de pelotas/frutas (la IA general no sirve para eso), se ofrece ⚪ Redondos */
 let RG={key:null,n:0,ok:false};
+const ROUND_LBL=['sports ball','orange','apple','donut','bowl','cake','clock','frisbee','pizza','cup'];
 function roundGuess(){
   const key=still.el; if(RG.key===key) return;
   RG={key,n:0,ok:false};
   setTimeout(()=>{
-    if(!still||still.el!==key||!lastImg||S.scene!=='ai') return;
+    if(!still||still.el!==key||!lastImg||!(S.scene==='ai'||S.scene==='real')) return;
     const C=houghRound(lastImg.data,lastImg.width,lastImg.height,{}).circles;
-    const ms=C.reduce((a,c)=>a+c.s,0)/Math.max(1,C.length);
-    RG.n=C.length; RG.ok= C.length>=12 && ms>=.45;
-    // la IA casi no ve nada y los círculos son muy claros: se cambia solo a ⚪ Redondos (con botón para volver)
-    if(R && R.info.ai && S.mode==='image' && !E.length && C.length>=20 && ms>=.48){
-      const all=R.valid.concat(R.others);
-      if(all.filter(b=>b.label==='person').length<=2 && all.length<=C.length*.2){
-        S.scene='round'; S.preset='pelotas'; S.roundR=null; RG.auto=key; saveCfg(); syncUI(); resetEdits(); reprocessStill();
+    // fuerza típica (mediana) de los círculos: en un montón de pelotas o canicas casi todos son claros (≥0,5);
+    // en una escena común (una bicicleta, una persona) solo unos pocos lo son y el resto es ruido (~0,35)
+    const ss=C.map(c=>c.s).sort((a,b)=>a-b), med=ss[Math.floor(ss.length/2)]||0;
+    RG.n=C.length; RG.med=med; RG.ok= C.length>=12 && med>=.45;
+    // un montón de cosas redondas (canicas, pelotas, frutas): la IA general no las separa y en Fondo liso se ven todas pegadas
+    // como una sola mancha. Si los círculos son claros, se cambia solo a ⚪ Redondos (con botón para volver).
+    if(R && S.mode==='image' && !E.length && !PRESETS[S.preset].fish && !PRESETS[S.preset].only && !S.aiOnly){
+      let go=false;
+      if(R.info.ai){
+        const all=R.valid.concat(R.others), seen=all.concat(R.maybe||[]);
+        const persons=all.filter(b=>b.label==='person').length, roundish=seen.filter(b=>ROUND_LBL.includes(b.label)).length/Math.max(1,seen.length);
+        go= persons<=2 && C.length>=12 && med>=.47 && (all.length<=C.length*.35 || (roundish>=.5 && all.length>=3 && all.length<C.length*.85));
+      } else if(R.info.merged){
+        go= C.length>=8 && med>=.45 && C.length>=1.5*Math.max(1,R.count);
+      }
+      if(go){
+        RG.auto=key; RG.from=S.scene; RG.prev=S.preset;
+        S.scene='round'; S.preset='pelotas'; S.roundR=null; saveCfg(); syncUI(); resetEdits(); reprocessStill();
         toast('⚪ Parece un montón de cosas redondas: cambié a Redondos'); return;
       }
     }
@@ -1694,10 +1719,14 @@ function updateSummary(force){
     hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (cuadro punteado ¿?). Si de verdad está${R.maybe.length>1?'n':''}, toca ✏️ Corregir y luego el cuadro para sumarlo.`; }
   else if(R.info.ai && S.mode==='image' && R.maybe.length && !still){
     hint.textContent=`Hay ${R.maybe.length} objeto${R.maybe.length>1?'s':''} dudoso${R.maybe.length>1?'s':''} (¿?). Congela la imagen para revisarlos.`; }
+  else if(R.info.merged && S.mode==='image' && !editing){
+    hint.innerHTML=`⚠️ Muchos están <b>pegados</b> y los veo como una sola mancha grande, que no puedo contar. Sepáralos un poco${RG.key===(still&&still.el)&&RG.n>=5?`, o si son redondos (canicas, pelotas, frutas), con ⚪ Redondos cuento <b>${RG.n}</b>`:''}. <button class="btn sm" data-fix="round">⚪ Redondos</button>`; hint.className='hint warn'; }
   else if(R.info.round && S.mode==='image' && !R.valid.length && !R.adds.length){
     hint.innerHTML='No encontré formas redondas. Toca el centro de una para enseñarme su tamaño, o prueba <button class="btn sm" data-fix="ai">🤖 IA</button>'; hint.className='hint warn'; }
   else if(R.info.round && S.mode==='image' && still && RG.auto===still.el && !editing){
-    hint.innerHTML='⚪ Cambié a <b>Redondos</b>: la IA general no distingue un montón de pelotas o frutas. Si sobra o falta alguna, toca el centro de una o usa ✏️ Corregir. <button class="btn sm" data-fix="ai">🤖 Volver a IA</button>'; }
+    hint.innerHTML= RG.from==='real'
+      ? '⚪ Cambié a <b>Redondos</b>: estaban todos pegados y en Fondo liso se veían como una sola mancha. Si sobra o falta alguno, toca el centro de uno o usa ✏️ Corregir. <button class="btn sm" data-fix="back">↩ Volver</button>'
+      : '⚪ Cambié a <b>Redondos</b>: la IA general no distingue un montón de pelotas, canicas o frutas. Si sobra o falta alguna, toca el centro de una o usa ✏️ Corregir. <button class="btn sm" data-fix="back">🤖 Volver a IA</button>'; }
   else if(R.info.round && S.mode==='image' && !S.roundR && !editing){
     hint.textContent='👆 ¿Sobra o falta alguna? Toca el centro de una para enseñarme el tamaño exacto, o usa ✏️ Corregir.'; }
   else if(R.info.water && S.mode==='image' && !editing && R.valid.length){
@@ -1836,8 +1865,8 @@ function updateSummary(force){
     setTile(4,R.valid.length>1?R.cv.toFixed(0)+'%':'–','Variación de tamaño');
     const extraFrac=R.count?R.extra/R.count:0;
     let c='a',t='Confianza alta';
-    if(R.info.lowContrast||R.info.needPick||!R.valid.length){c='b';t='Sin detección';}
-    else if(R.cover>30||R.valid.some(b=>b.rel>12)){c='b';t='Confianza baja';}
+    if(R.info.lowContrast||R.info.needPick||(!R.valid.length&&!R.info.merged)){c='b';t='Sin detección';}
+    else if(R.info.merged||R.cover>30||R.valid.some(b=>b.rel>12)){c='b';t='Confianza baja';}
     else if(extraFrac>0.15||R.cv>60){c='b';t='Confianza baja';}
     else if(extraFrac>0||R.cv>35){c='m';t='Confianza media';}
     conf.className='conf '+c; conf.textContent=t;
@@ -2034,6 +2063,8 @@ function openPhoto(file){
   img.onload=()=>{
     if(rec) rec.stop();
     stopCam(); stopVid(); src='photo'; frozen=false; resetEdits();
+    if(RG.auto && S.scene==='round' && S.preset==='pelotas'){ S.scene=RG.from||'ai'; S.preset=RG.prev||'objetos'; saveCfg(); syncUI(); }
+    RG.auto=null;
     if(S.mode==='line'){ S.mode='image'; resetLine(); saveCfg(); syncUI(); toast('Cambié a «Objetos en la imagen»: el cruce de línea es para video'); }
     still={el:img,w:img.naturalWidth,h:img.naturalHeight};
     $('#empty').style.display='none'; $('#bFreeze').hidden=true; setPill('still','Foto');
@@ -2236,7 +2267,7 @@ function buildChips(){
   const box=$('#chips');
   for(const [k,p] of Object.entries(PRESETS)){
     const c=document.createElement('button'); c.className='chip'; c.dataset.k=k; c.textContent=`${p.emoji} ${p.name}`;
-    c.onclick=()=>{ S.preset=k; if(p.det) S.det=p.det; S.scene=p.scene||'real'; S.aiOnly=null; if(p.pick) S.pick={...p.pick}; S.refFrac=null; S.roundR=null;
+    c.onclick=()=>{ RG.auto=null; S.preset=k; if(p.det) S.det=p.det; S.scene=p.scene||'real'; S.aiOnly=null; if(p.pick) S.pick={...p.pick}; S.refFrac=null; S.roundR=null;
       saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); if(S.scene==='ai') loadAI(); };
     box.appendChild(c);
   }
@@ -2261,6 +2292,8 @@ $('#hint').addEventListener('click',e=>{ const b=e.target.closest('[data-fix]');
   else if(f==='real'){ S.scene='real'; if(PRESETS[S.preset].scene==='ai'||PRESETS[S.preset].scene==='round') S.preset='piedras'; saveCfg(); syncUI(); liveHist=[]; resetEdits(); reprocessStill(); }
   else if(f==='fishai'||f==='fishreal'){ S.preset='salmones'; S.scene=f==='fishai'?'ai':'real'; S.det='auto'; S.aiOnly=null; S.refFrac=null;
     saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(S.scene==='ai') loadAI(); reprocessStill(); toast(f==='fishai'?'🐠 Contando todo como peces':'🐠 Peces por tono y forma'); }
+  else if(f==='back'){ const sc=RG.from||'ai', pr=RG.prev||(sc==='ai'?'objetos':'piedras'); RG.auto=null;
+    S.scene=sc; S.preset=pr; S.aiOnly=null; saveCfg(); syncUI(); liveHist=[]; resetEdits(); if(sc==='ai') loadAI(); reprocessStill(); }
   else if(f==='all'){ S.aiOnly=null; if(PRESETS[S.preset].only) S.preset='objetos'; saveCfg(); syncUI(); liveHist=[]; reprocessStill(); }
   else if(f==='retry'){ AI.st='off'; loadAI(); } });
 $('#colors').addEventListener('click',e=>{ const b=e.target.closest('[data-type]'); if(!b) return;
@@ -2278,6 +2311,7 @@ $('#bTorch').onclick=toggleTorch;
 bindSeg('#segMode','mode',()=>{ resetLine(); liveHist=[]; syncSourceUI(); reprocessStill(); });
 $('#segScene').addEventListener('click',()=>setTimeout(()=>{ resetLine(); syncVideoMode(); },0));
 bindSeg('#segScene','scene',()=>{
+  RG.auto=null;
   const ps=PRESETS[S.preset].scene||'real';
   const keepFish=PRESETS[S.preset].fish && (S.scene==='ai'||S.scene==='real');   // peces: con IA o por tono/forma, sigue contando peces
   if(S.scene!==ps && !keepFish && [S.scene,ps].some(v=>v==='ai'||v==='round')) S.preset={ai:'objetos',round:'pelotas',paint:'figuras',real:'piedras'}[S.scene];
