@@ -45,10 +45,25 @@
         <p class="peq">Funciona con fotos del teléfono (Android) o del computador. La foto original no se modifica.</p>
       </div>
       <div class="zoom" id="zoom" hidden>
+        <button id="bAmpliar" title="Ver la foto en pantalla completa" aria-label="Pantalla completa">⛶</button>
         <button id="bZmas" title="Acercar (o pellizca con dos dedos)" aria-label="Acercar">＋</button>
         <button id="bZmenos" title="Alejar" aria-label="Alejar" hidden>－</button>
         <button id="bZnivel" class="nivel" title="Ver la foto completa" aria-label="Ver la foto completa" hidden>1×</button>
         <button id="bMarcas" title="Ver la foto sin puntos" aria-label="Ver la foto sin puntos">👁</button>
+      </div>
+      <!-- pantalla completa: herramientas sobre la foto -->
+      <div class="barraFS" id="barraFS">
+        <div class="fsTotal" id="fsTotal"></div>
+        <div class="fsHerr" id="segModoFS" role="group" aria-label="Herramienta">
+          <button data-v="agregar" title="Lápiz: toca cada pez sin punto">✏️<span>Lápiz</span></button>
+          <button data-v="no-es-pez" title="Goma: pasa el dedo sobre los puntos que no son peces">🧽<span>Goma</span></button>
+          <button data-v="duplicado" title="Goma de duplicados: pasa el dedo sobre los puntos que sobran">⧉<span>Duplic.</span></button>
+          <button data-v="mirar" title="Solo mover la foto">✋<span>Mover</span></button>
+          <button id="fsDeshacer" title="Deshacer">↶<span>Deshacer</span></button>
+          <button id="fsRehacer" title="Rehacer">↷<span>Rehacer</span></button>
+          <button id="fsContar" class="pri" hidden>▶<span>Contar</span></button>
+          <button id="fsSalir" class="salir" title="Salir de pantalla completa">✕<span>Salir</span></button>
+        </div>
       </div>
       <div class="ocupado" id="ocupado" hidden><span class="rueda"></span><span id="ocupadoTxt">Contando…</span></div>
     </div>
@@ -85,10 +100,10 @@
 
     <div class="edicion" id="pEdit" hidden>
       <div class="seg cuatro" id="segModo" role="group" aria-label="Qué hace un toque">
-        <button data-v="agregar" class="on">➕ Falta un pez</button>
-        <button data-v="no-es-pez">➖ No es pez</button>
-        <button data-v="duplicado">⧉ Duplicado</button>
-        <button data-v="mirar">✋ Solo mirar</button>
+        <button data-v="agregar" class="on">✏️ Lápiz · falta un pez</button>
+        <button data-v="no-es-pez">🧽 Goma · no es pez</button>
+        <button data-v="duplicado">⧉ Goma · duplicado</button>
+        <button data-v="mirar">✋ Solo mover</button>
       </div>
       <p class="ayuda" id="edAyuda"></p>
       <div class="fila">

@@ -31,7 +31,8 @@ const visor = new Visor($('#lienzo'), {
   alTocar: tocar,
   alCambiarRecorte: () => { avisarDesactualizado(); toast('Zona marcada. Toca ✓ Listo y luego ▶ Contar peces'); },
   alCambiarZoom: s => zoomUI(s),
-  dibujarEncima: dibujarMarcas
+  dibujarEncima: dibujarMarcas,
+  alBorrar: borrarCon, alFinBorrar: finBorrar
 });
 function zoomUI(s = visor.nivel) {
   const z = s > 1.01;
@@ -46,6 +47,40 @@ $('#bMarcas').onclick = () => {
   $('#bMarcas').classList.toggle('on', visor.ocultarMarcas); $('#bMarcas').textContent = visor.ocultarMarcas ? '🙈' : '👁';
   toast(visor.ocultarMarcas ? 'Foto sin puntos (toca 🙈 para volver a verlos)' : 'Puntos visibles');
 };
+
+/* ---------- pantalla completa ----------
+   La foto ocupa toda la pantalla con las herramientas abajo (lápiz, goma, mover, deshacer). El botón «atrás»
+   de Android también sale. Si el navegador lo permite, se esconde además la barra del navegador. */
+let fsHist = false;
+const enFS = () => $('#marco').classList.contains('completa');
+function pantallaCompleta(on) {
+  const m = $('#marco');
+  if (on === enFS()) return;
+  m.classList.toggle('completa', on); document.body.classList.toggle('fs', on);
+  $('#bAmpliar').classList.toggle('on', on);
+  $('#bAmpliar').title = on ? 'Salir de pantalla completa' : 'Ver la foto en pantalla completa';
+  if (on) {
+    altoBarra();
+    try { history.pushState({ cvsFS: 1 }, ''); fsHist = true; } catch (e) {}
+    if (m.requestFullscreen && !document.fullscreenElement) m.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    if (E.W > E.H * 1.3 && innerHeight > innerWidth) toast('Consejo: gira el teléfono para ver la foto más grande');
+  } else {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (fsHist) { fsHist = false; history.back(); }
+  }
+  visor._touch(); actualizar();
+}
+function altoBarra() { if (enFS()) $('#marco').style.setProperty('--altoBarra', $('#barraFS').offsetHeight + 'px'); }
+window.addEventListener('resize', altoBarra);
+window.addEventListener('popstate', () => { if (fsHist) { fsHist = false; pantallaCompleta(false); } });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && enFS()) pantallaCompleta(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && enFS()) pantallaCompleta(false); });
+$('#bAmpliar').onclick = () => pantallaCompleta(!enFS());
+$('#fsSalir').onclick = () => pantallaCompleta(false);
+$('#segModoFS').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) ponerModo(b.dataset.v); };
+$('#fsDeshacer').onclick = () => $('#bDeshacer').click();
+$('#fsRehacer').onclick = () => $('#bRehacer').click();
+$('#fsContar').onclick = () => $('#bContar').click();
 
 /* ---------- abrir una foto ---------- */
 $('#inCam').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirArchivo(f); };
@@ -180,15 +215,33 @@ $('#bContar').onclick = async () => {
 
 /* ---------- correcciones ---------- */
 const AYUDA = {
-  'agregar': 'Toca cada pez que <b>no tenga punto</b> (se suma uno). Si tocas una ✕, ese punto vuelve a contarse.',
-  'no-es-pez': 'Toca el punto que está sobre algo que <b>no es un pez</b>: reflejo, sombra, burbuja, partícula o mancha del fondo.',
-  'duplicado': 'Toca el punto que <b>sobra</b> cuando un mismo pez quedó con dos puntos.',
+  'agregar': '<b>Lápiz:</b> toca cada pez que <b>no tenga punto</b> (se suma uno). Si tocas una ✕, ese punto vuelve a contarse.',
+  'no-es-pez': '<b>Goma:</b> toca o <b>pasa el dedo</b> sobre los puntos que están en algo que <b>no es un pez</b> (reflejo, sombra, burbuja, partícula, mancha). Con dos dedos acercas y mueves la foto.',
+  'duplicado': '<b>Goma de duplicados:</b> toca o pasa el dedo sobre el punto que <b>sobra</b> cuando un mismo pez quedó con dos puntos. Con dos dedos acercas y mueves la foto.',
   'mirar': 'Los toques no cambian nada: acerca y mueve la foto con libertad.'
 };
 function ponerModo(m) {
   E.modo = m;
-  for (const b of $('#segModo').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === m);
-  $('#edAyuda').innerHTML = AYUDA[m] + ' <span class="peq">Para ver mejor, acerca la foto con dos dedos o con ＋.</span>';
+  for (const b of document.querySelectorAll('#segModo button, #segModoFS button[data-v]')) b.classList.toggle('on', b.dataset.v === m);
+  $('#edAyuda').innerHTML = AYUDA[m] + ' <span class="peq">Para ver mejor, acerca la foto con dos dedos, con ＋ o en pantalla completa ⛶.</span>';
+  visor.ponerGoma(m === 'no-es-pez' || m === 'duplicado');
+}
+/* goma: al pasar el dedo se quitan todos los puntos que toca el círculo; toda la pasada es un solo «deshacer» */
+function borrarCon(u, v, inicio) {
+  if (!E.corr || visor.ocultarMarcas || visor.modoRecorte) return;
+  if (inicio || !E.trazo) E.trazo = { id: 't' + Date.now().toString(36), n: 0 };
+  const k = visor.escalaPantalla, rad = visor.radioGoma * k, [px, py] = visor.aCanvas(u, v);
+  let algo = false;
+  for (const p of E.corr.activos()) {
+    const [x, y] = visor.aCanvas(p.x, p.y);
+    if (Math.hypot(x - px, y - py) <= rad && E.corr.quitar(p.id, E.modo, E.trazo.id)) { E.trazo.n++; algo = true; }
+  }
+  if (algo) { E.sucio = true; actualizar(); }
+}
+function finBorrar() {
+  const t = E.trazo; E.trazo = null;
+  if (!t) return;
+  toast(t.n ? `Goma: −${t.n} · ${MOTIVOS[E.modo].toLowerCase()} (↶ deshace la pasada completa)` : 'La goma no pasó por ningún punto');
 }
 $('#segModo').onclick = e => { const b = e.target.closest('button'); if (b) ponerModo(b.dataset.v); };
 function cercano(u, v, filtro, radioCss = 26) {
@@ -290,6 +343,14 @@ function actualizar() {
   $('#accRes').hidden = !E.conteo;
   $('#bDeshacer').disabled = !(c && c.puedeDeshacer()); $('#bRehacer').disabled = !(c && c.puedeRehacer());
   $('#bBorrarCorr').disabled = !(c && c.cambios);
+  // barra de pantalla completa
+  $('#fsDeshacer').disabled = $('#bDeshacer').disabled; $('#fsRehacer').disabled = $('#bRehacer').disabled;
+  for (const b of $('#segModoFS').querySelectorAll('button[data-v], #fsDeshacer, #fsRehacer')) b.hidden = !c;
+  $('#fsContar').hidden = !!c || !E.bmp;
+  $('#fsTotal').innerHTML = t ? `<b>${t.final}</b> peces · automático ${t.auto}` +
+      `${t.agregados ? ' · +' + t.agregados : ''}${t.noPez + t.duplicados ? ' · −' + (t.noPez + t.duplicados) : ''}`
+    : E.bmp ? 'Toca ▶ Contar para marcar los peces' : '';
+  altoBarra();
   avisarDesactualizado();
 }
 
@@ -319,8 +380,10 @@ const aLocal = d => { const p = n => String(n).padStart(2, '0'); return `${d.get
 $('#bAbrirGuardar').onclick = async () => {
   $('#pGuardar').hidden = false;
   if (!E.muestra) {
-    $('#fId').value = await banco.nuevoId(); $('#fLote').value = cfg.ultimoLote || ''; $('#fNotas').value = '';
+    // primero lo inmediato, para no pisar lo que el operario alcance a escribir mientras se genera el identificador
+    $('#fId').value = ''; $('#fLote').value = cfg.ultimoLote || ''; $('#fNotas').value = '';
     $('#fFecha').value = aLocal(E.fechaArchivo || new Date());
+    const id = await banco.nuevoId(); if (!$('#fId').value) $('#fId').value = id;
   }
   $('#pGuardar').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('#fLote').focus();
 };

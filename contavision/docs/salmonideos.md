@@ -54,9 +54,12 @@ contavision/salmonideos/
    (Normal = 1000 px de ancho, Alto = 2000 px).
 3. **▶ Contar peces**: el conteo corre en un hilo aparte. Cada pez recibe un punto
    (verde = suelto, naranjo = en un grupo, con posición estimada).
-4. **Corregir**: *➕ Falta un pez* (toque = +1), *➖ No es pez* y *⧉ Duplicado* (toque en un punto = −1),
-   *✋ Solo mirar* (los toques no cambian nada). Deshacer/Rehacer (también Ctrl+Z / Ctrl+Y) y
-   *Borrar correcciones*. Los puntos se mantienen en su lugar con cualquier zoom o arrastre.
+4. **Corregir**: *✏️ Lápiz · falta un pez* (toque = +1), *🧽 Goma · no es pez* y *⧉ Goma · duplicado*
+   (tocar un punto o **pasar el dedo** sobre varios los quita; con dos dedos se acerca y mueve la foto; una
+   pasada completa se deshace de una vez), *✋ Solo mover* (los toques no cambian nada). Deshacer/Rehacer
+   (también Ctrl+Z / Ctrl+Y) y *Borrar correcciones*. Los puntos se mantienen en su lugar con cualquier zoom o arrastre.
+   **⛶ Pantalla completa**: la foto ocupa toda la pantalla con el total y las herramientas abajo
+   (lápiz, goma, duplicado, mover, deshacer, rehacer); se sale con ✕ o con «atrás» de Android.
 5. **Resultado**: *Conteo final (corregido por el operario)* y, aparte, *Conteo automático original*,
    con el desglose (+ agregados, − no es pez, − duplicados), grupos y rango probable.
 6. **Guardar muestra** (identificador, lote/estanque, etapa, fecha de captura, notas) o descargar la
@@ -114,7 +117,7 @@ Base de datos `contavision-salmonideos`, almacén `muestras`, clave `id`, índic
   },
   correcciones: { ops: [
     { t: 'agregar', id: 'm1', x, y },
-    { t: 'quitar', ref: 'a12', motivo: 'no-es-pez' | 'duplicado' },
+    { t: 'quitar', ref: 'a12', motivo: 'no-es-pez' | 'duplicado', trazo?: 't…' },   // trazo: misma pasada de goma
     { t: 'restaurar', ref: 'a12' }
   ] },
   totales: { auto, final, agregados, noPez, duplicados },

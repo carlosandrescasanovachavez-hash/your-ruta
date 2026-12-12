@@ -8,6 +8,7 @@
  *   {t:'agregar', id:'m1', x, y}                  falta un pez (x, y: 0..1 sobre la foto completa)
  *   {t:'quitar', ref:'a12'|'m1', motivo}          motivo: 'no-es-pez' | 'duplicado'
  *   {t:'restaurar', ref:'a12'}                    un punto quitado vuelve a contarse
+ * Las operaciones de una pasada de la goma llevan el mismo «trazo» y se deshacen/rehacen juntas.
  * Quitar un punto puesto a mano es solo deshacer un error del operario: no cuenta como falso positivo.
  */
 export const MOTIVOS = Object.freeze({ 'no-es-pez': 'No es pez', 'duplicado': 'Duplicado' });
@@ -25,10 +26,11 @@ export class Correcciones {
     const op = { t: 'agregar', id: 'm' + this.sig++, x, y };
     this._hacer(op); return op;
   }
-  quitar(ref, motivo = 'no-es-pez') {
+  quitar(ref, motivo = 'no-es-pez', trazo = null) {
     if (!MOTIVOS[motivo]) throw new Error('motivo desconocido: ' + motivo);
     if (this._quitados().has(ref)) return null;
     const op = { t: 'quitar', ref, motivo };
+    if (trazo) op.trazo = trazo;
     this._hacer(op); return op;
   }
   restaurar(ref) {
@@ -39,8 +41,18 @@ export class Correcciones {
   _hacer(op) { this.ops.push(op); this.rehacerPila = []; }
   puedeDeshacer() { return this.ops.length > 0; }
   puedeRehacer() { return this.rehacerPila.length > 0; }
-  deshacer() { const op = this.ops.pop(); if (op) this.rehacerPila.push(op); return op || null; }
-  rehacer() { const op = this.rehacerPila.pop(); if (op) this.ops.push(op); return op || null; }
+  deshacer() {
+    const op = this.ops.pop(); if (!op) return null;
+    this.rehacerPila.push(op);
+    while (op.trazo && this.ops.length && this.ops[this.ops.length - 1].trazo === op.trazo) this.rehacerPila.push(this.ops.pop());
+    return op;
+  }
+  rehacer() {
+    const op = this.rehacerPila.pop(); if (!op) return null;
+    this.ops.push(op);
+    while (op.trazo && this.rehacerPila.length && this.rehacerPila[this.rehacerPila.length - 1].trazo === op.trazo) this.ops.push(this.rehacerPila.pop());
+    return op;
+  }
   borrarTodo() { if (this.ops.length) { this.rehacerPila = [...this.ops].reverse(); this.ops = []; } }
 
   _quitados() {

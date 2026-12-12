@@ -5,6 +5,9 @@
  * así quedan en su lugar al ampliar o mover. Todas las posiciones que entrega son relativas a la foto completa
  * (0..1), independientes de la resolución con que se muestre o se cuente.
  *
+ * Modo goma: con un dedo, arrastrar va borrando los puntos por donde pasa (alBorrar); con dos dedos se acerca
+ * y se mueve la foto como siempre.
+ *
  * La foto original nunca se modifica: brillo, contraste y recorte son solo parámetros de dibujo.
  */
 const ZMAX = 12;
@@ -12,7 +15,10 @@ const TAP_MOV = 10;     // px de pantalla: más que esto ya es arrastre
 const TAP_MS = 700;
 
 export class Visor {
-  constructor(canvas, { alTocar, alCambiarRecorte, alCambiarZoom, dibujarEncima } = {}) {
+  constructor(canvas, { alTocar, alCambiarRecorte, alCambiarZoom, dibujarEncima, alBorrar, alFinBorrar } = {}) {
+    this.alBorrar = alBorrar || (() => {}); this.alFinBorrar = alFinBorrar || (() => {});
+    this.goma = false; this.radioGoma = 24;  // px CSS
+    this.gomaPos = null;
     this.cv = canvas; this.ctx = canvas.getContext('2d');
     this.alTocar = alTocar || (() => {}); this.alCambiarRecorte = alCambiarRecorte || (() => {});
     this.alCambiarZoom = alCambiarZoom || (() => {}); this.dibujarEncima = dibujarEncima || (() => {});
@@ -39,6 +45,7 @@ export class Visor {
   ponerAjustes(a) { this.ajustes = { ...this.ajustes, ...a }; this.dibujar(); }
   filtroCSS() { const { brillo, contraste } = this.ajustes; return brillo === 100 && contraste === 100 ? 'none' : `brightness(${brillo}%) contrast(${contraste}%)`; }
   ponerRecorte(r) { this.recorte = r; this.dibujar(); }
+  ponerGoma(on) { this.goma = !!on; this.gomaPos = null; this._touch(); this.dibujar(); }
   ponerModoRecorte(on) { this.modoRecorte = on; this.borrador = null; this._touch(); this.dibujar(); }
 
   /* ---------- zoom ---------- */
@@ -53,7 +60,7 @@ export class Visor {
   acercar() { if (this.T) this.zoomEn(this.z.s * 1.6, this.T.cw / 2, this.T.ch / 2); }
   alejar() { if (this.T) this.zoomEn(this.z.s / 1.6, this.T.cw / 2, this.T.ch / 2); }
   completa() { this.z = { s: 1, cx: .5, cy: .5 }; this._touch(); this.dibujar(); this.alCambiarZoom(1); }
-  _touch() { this.cv.style.touchAction = this.z.s > 1.01 || this.modoRecorte ? 'none' : 'pan-y'; }
+  _touch() { this.cv.style.touchAction = this.z.s > 1.01 || this.modoRecorte || this.goma || this.cv.closest('.completa') ? 'none' : 'pan-y'; }
 
   /* ---------- coordenadas ---------- */
   aCanvas(xn, yn) { const T = this.T; return [T.ox + xn * T.dw, T.oy + yn * T.dh]; }
@@ -94,6 +101,11 @@ export class Visor {
       ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]);
     }
     if (!this.ocultarMarcas) this.dibujarEncima(ctx, this);
+    if (this.gomaPos) {   // círculo de la goma bajo el dedo
+      const r = this.radioGoma * this.escalaPantalla;
+      ctx.beginPath(); ctx.arc(this.gomaPos[0], this.gomaPos[1], r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,77,79,.18)'; ctx.fill(); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
   }
   /* Navegadores sin ctx.filter: brillo/contraste píxel a píxel solo sobre lo visible */
   _ajusteManual() {
@@ -115,11 +127,14 @@ export class Visor {
       if (P.size === 2) {
         const [a, b] = [...P.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         this.borrador = null;
+        if (this._g && this._g.borrando) this.alFinBorrar();
+        this.gomaPos = null;
         this._g = { pinch: true, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s: this.z.s, u: (m[0] - this.T.ox) / this.T.dw, v: (m[1] - this.T.oy) / this.T.dh, multi: true };
       } else if (P.size === 1) {
         const p = this._px(e);
         this._g = { p0: p, t0: performance.now(), cx: this.z.cx, cy: this.z.cy, mov: false, multi: false };
         if (this.modoRecorte) { const [u, v] = this.aFoto(p[0], p[1]); this._g.rec = [clamp01(u), clamp01(v)]; }
+        else if (this.goma) this._g.goma = true;
       }
     });
     cv.addEventListener('pointermove', e => {
@@ -137,6 +152,12 @@ export class Visor {
       const dx = p[0] - g.p0[0], dy = p[1] - g.p0[1];
       if (!g.mov && Math.hypot(dx, dy) < TAP_MOV * this.escalaPantalla) return;
       g.mov = true;
+      if (g.goma) {   // goma: borra a lo largo del recorrido (con pasos cortos para no saltarse puntos)
+        const prev = g.ult || g.p0, paso = this.radioGoma * this.escalaPantalla * .5;
+        const n = Math.max(1, Math.ceil(Math.hypot(p[0] - prev[0], p[1] - prev[1]) / paso));
+        for (let i = 1; i <= n; i++) { const q = [prev[0] + (p[0] - prev[0]) * i / n, prev[1] + (p[1] - prev[1]) * i / n]; this.alBorrar(...this.aFoto(q[0], q[1]), !g.borrando); g.borrando = true; }
+        g.ult = p; this.gomaPos = p; this.dibujar(); e.preventDefault(); return;
+      }
       if (g.rec) {   // dibujando el recorte
         const [u, v] = this.aFoto(p[0], p[1]), x = Math.min(g.rec[0], clamp01(u)), y = Math.min(g.rec[1], clamp01(v));
         this.borrador = { x, y, w: Math.abs(clamp01(u) - g.rec[0]), h: Math.abs(clamp01(v) - g.rec[1]) };
@@ -154,6 +175,7 @@ export class Visor {
       }
       if (!g) return;
       this._g = P.size ? this._g : null;
+      if (g.goma && (g.borrando || g.mov)) { this.gomaPos = null; this.dibujar(); if (g.borrando) this.alFinBorrar(); return; }
       if (e.type === 'pointercancel') { this.borrador = null; this.dibujar(); return; }
       if (g.rec) {
         const r = this.borrador; this.borrador = null;
