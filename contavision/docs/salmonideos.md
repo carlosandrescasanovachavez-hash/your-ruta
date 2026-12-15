@@ -13,6 +13,7 @@ validar a futuro una IA especializada.
 | | General (`contavision/index.html`) | Salmonídeos (`contavision/salmonideos/`) |
 |---|---|---|
 | Código | un solo archivo HTML | módulos JS separados (abajo) |
+| Colores | azul oscuro | verde (fondo, cabecera y pantalla completa) |
 | Algoritmo de peces | el suyo, sin cambios | **copia aislada** en `js/conteo-clasico.js` |
 | Configuración | `localStorage` propio de General | `localStorage` clave `cvsal_cfg` |
 | Muestras | historial de General | IndexedDB `contavision-salmonideos` |

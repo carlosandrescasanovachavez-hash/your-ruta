@@ -359,7 +359,7 @@ async function imagenAnotada(max = 2048) {
   const k = Math.min(1, max / Math.max(E.W, E.H)), w = Math.round(E.W * k), h = Math.round(E.H * k), cab = Math.round(Math.max(40, w * .045));
   const c = document.createElement('canvas'); c.width = w; c.height = h + cab;
   const x = c.getContext('2d');
-  x.fillStyle = '#0b4f5c'; x.fillRect(0, 0, w, cab);
+  x.fillStyle = '#0b5c45'; x.fillRect(0, 0, w, cab);
   x.drawImage(E.bmp, 0, cab, w, h);
   // marcas con la misma lógica del visor, sobre un "visor" fijo sin zoom
   const vv = { T: { ox: 0, oy: cab, dw: w, dh: h, cw: w, ch: h + cab, dpr: Math.max(1, w / 1000) }, aCanvas: (u, v) => [u * w, cab + v * h] };
