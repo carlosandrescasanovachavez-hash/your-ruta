@@ -734,7 +734,7 @@ function buildPrint(){
   const HH=44;
   const H=rows*HH;
   let h=`<img src="${LOGO_PDF}" alt="Lago Sofía" style="height:56px;float:left;margin-right:12px"><h1 class="pr-title">Planificación semanal incubación · Lago Sofía</h1>`;
-  h+=`<p class="pr-sub">${$("rng").textContent} · Horario ${pad2(S.hi)}:00 – ${pad2(S.hf)}:00 · Total ${S.tasks.length} actividades · Despachadas ${S.tasks.filter(t=>S.done[iso(w)+":"+t.id]).length}</p><div style="clear:both"></div>`;
+  h+=`<p class="pr-sub">${$("rng").textContent} · ${S.tasks.length} actividades</p><div style="clear:both"></div>`;
 
   h+='<div class="pr-row"><div class="pr-hcol"></div>';
   for(let i=0;i<7;i++){const d=addD(w,i);h+=`<div class="pr-day">${DL[i]}<small>${d.getDate()} ${MS[d.getMonth()]}</small></div>`}
@@ -780,7 +780,7 @@ function makePdf(){
   pdf.setFont("helvetica","bold");pdf.setFontSize(16);pdf.setTextColor(6,59,91);
   pdf.text("Planificación semanal incubación · Lago Sofía",TX,M+6);
   pdf.setFont("helvetica","normal");pdf.setFontSize(9.5);pdf.setTextColor(60,60,60);
-  pdf.text(`Lunes ${w.getDate()} ${MS[w.getMonth()]} – Domingo ${dom.getDate()} ${MS[dom.getMonth()]} ${dom.getFullYear()}   ·   Horario ${pad2(S.hi)}:00 – ${pad2(S.hf)}:00   ·   ${S.tasks.length} actividades   ·   ${despachadas} despachadas`,TX,M+13);
+  pdf.text(`Lunes ${w.getDate()} ${MS[w.getMonth()]} – Domingo ${dom.getDate()} ${MS[dom.getMonth()]} ${dom.getFullYear()}   ·   ${S.tasks.length} actividades`,TX,M+13);
   // Encabezado de días
   pdf.setDrawColor(207,216,224);pdf.setLineWidth(0.2);
   for(let i=0;i<7;i++){
