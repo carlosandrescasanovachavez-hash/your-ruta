@@ -294,6 +294,23 @@ html[data-theme=dark] .clk-tm button.on{color:#05192a}
   .ev,.ev.nar{font-size:10.5px;line-height:1.2;padding:4px 3px 20px 4px;border-left-width:3px;word-break:normal;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
   .ev-check{width:18px;height:18px;font-size:11px}
 }
+
+/* ---- Actividades: texto ajustado al tamaño + copiar/pegar ---- */
+.ev{display:flex;flex-direction:column}
+.ev b,.ev-status{flex:none}
+.ev-t{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;min-height:0}
+.ev.short .ev-status{display:none}
+.ev.sel{outline:2px solid var(--accent);outline-offset:1px;z-index:4}
+.slot{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);border-radius:8px;background:#0f7f7a14;display:flex;align-items:center;justify-content:center;z-index:5;pointer-events:none}
+.slot span{font-size:11px;font-weight:800;color:var(--accent)}
+.slot .paste{pointer-events:auto;border:0;background:var(--accent);color:#fff;font-weight:800;font-size:11px;border-radius:7px;padding:4px 8px;white-space:nowrap;box-shadow:0 3px 10px #0f7f7a55;cursor:pointer}
+.col{cursor:cell}
+.add.sec2{background:#e6eef5;color:var(--navy)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#0f2740;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:13px;box-shadow:0 10px 30px #0f274055;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:120;max-width:min(560px,calc(100vw - 32px));text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:700px){.slot .paste{font-size:9.5px;padding:3px 4px}.col{cursor:pointer}}
+html[data-theme=dark] .add.sec2{background:#1d2e40;color:#cfe3f5}
+html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
 </style>
 </head>
 <body>
@@ -357,6 +374,7 @@ html[data-theme=dark] .clk-tm button.on{color:#05192a}
         <select id="fe" class="hsel" required aria-label="Término"></select>
         <label class="f" id="dl" style="display:none"><input type="checkbox" id="fdn" style="width:auto"> Completada esta semana</label>
         <button class="add" id="sb">Agregar actividad</button>
+        <button type="button" class="add sec2" id="xcp" style="display:none">📋 Copiar actividad</button>
         <button type="button" class="add danger" id="xd" style="display:none">Eliminar actividad</button>
         <button type="button" class="add sec" id="xc" style="display:none">Cancelar</button>
       </form>
@@ -556,6 +574,35 @@ function layout(l){
 /* En el celular las horas son más altas para que cada actividad se lea mejor */
 const PHONE=matchMedia("(max-width:700px)");
 PHONE.addEventListener&&PHONE.addEventListener("change",()=>render());
+/* ---- Copiar y pegar actividades (Ctrl+C / Ctrl+V) ---- */
+let CLIP=null,SLOT=null,SEL=null,HOV=null;
+function slotHtml(i){
+  if(!SLOT||SLOT.day!=i)return"";
+  const R=PHONE.matches?84:56,top=(SLOT.min-S.hi*60)/60*R;
+  return `<div class="slot" style="top:${top}px;height:${R/2}px">${CLIP?`<button type="button" class="paste" data-action="paste">📋 Pegar aquí</button>`:`<span>${pad2(Math.floor(SLOT.min/60))}:${pad2(SLOT.min%60)}</span>`}</div>`;
+}
+let toastT;
+function toast(m){
+  let el=$("toast");
+  if(!el){el=document.createElement("div");el.id="toast";el.setAttribute("role","status");document.body.appendChild(el)}
+  el.textContent=m;el.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("on"),3200);
+}
+function copyTask(id){
+  const t=S.tasks.find(x=>x.id==id);if(!t)return;
+  CLIP={t:t.t,a:t.a,dur:mins(t.e)-mins(t.s)};SEL=id;render();
+  toast(`Copiada: "${t.t}". Haz clic en un espacio del calendario y pega (Ctrl+V o “Pegar aquí”).`);
+}
+function pasteTask(){
+  if(!CLIP){toast("Primero copia una actividad (selecciónala y presiona Ctrl+C).");return}
+  if(!SLOT){toast("Haz clic en un espacio vacío del calendario y luego presiona Ctrl+V.");return}
+  const s0=SLOT.min,e0=Math.min(s0+CLIP.dur,S.hf*60);
+  if(e0<=s0){toast("No cabe en ese horario.");return}
+  const hm=m=>pad2(Math.floor(m/60))+":"+pad2(m%60);
+  const nt={id:"u"+Date.now()+Math.random().toString(36).slice(2,6),day:SLOT.day,s:hm(s0),e:hm(e0),t:CLIP.t,a:CLIP.a};
+  SLOT=null;SEL=nt.id;
+  commit(st=>{if(!st.tasks.some(x=>x.id==nt.id))st.tasks.push({...nt})},"Pega: "+nt.t);
+  toast(`Pegada: "${nt.t}" el ${DL[nt.day]} a las ${nt.s}.`);
+}
 function render(){
   const w=wk();
   const hoy=iso(new Date());
@@ -575,13 +622,16 @@ function render(){
   h+='</div>';
 
   for(let i=0;i<7;i++){
-    h+='<div class="col'+(iso(addD(w,i))==hoy?' today':'')+'">'+layout(vis().filter(t=>t.day==i)).map(({t,lane,n})=>{
+    h+='<div class="col'+(iso(addD(w,i))==hoy?' today':'')+'" data-col="'+i+'">'+slotHtml(i)+layout(vis().filter(t=>t.day==i)).map(({t,lane,n})=>{
       const top=(mins(t.s)-S.hi*60)/60*RH;
       const ht=Math.max(28,(mins(t.e)-mins(t.s))/60*RH-3);
       const dn=!!S.done[key(t)];
-      return `<div class="ev ${n>1?"nar ":""}a${t.a} ${dn?"done":""}" role="button" tabindex="0" style="top:${top}px;height:${ht}px;left:calc(${lane*100/n}% + 2px);width:calc(${100/n}% - 4px)" data-id="${t.id}" aria-pressed="${dn}" title="${t.s} – ${t.e} ${esc(t.t)}">`+
+      let lc,sh;
+      if(PHONE.matches){sh=true;lc=Math.max(1,Math.floor((ht-24)/12.6))}
+      else{const lh=(n>1?10.5:12)*1.25;sh=ht<78;lc=Math.max(1,Math.floor((ht-22-(sh?0:15))/lh))}
+      return `<div class="ev ${n>1?"nar ":""}${sh?"short ":""}${t.id==SEL?"sel ":""}a${t.a} ${dn?"done":""}" role="button" tabindex="0" style="top:${top}px;height:${ht}px;left:calc(${lane*100/n}% + 2px);width:calc(${100/n}% - 4px)" data-id="${t.id}" aria-pressed="${dn}" title="${t.s} – ${t.e} ${esc(t.t)}">`+
         `<span class="ev-check" data-action="toggle" role="checkbox" aria-checked="${dn}" aria-label="${dn?"Reabrir":"Despachar"}" title="${dn?"Reabrir":"Despachar"}">✓</span>`+
-        `<b>${t.s} – ${t.e}</b>${esc(t.t)}<span class="ev-status">${dn?"Despachada":"Pendiente"}</span></div>`;
+        `<b>${t.s} – ${t.e}</b><span class="ev-t" style="-webkit-line-clamp:${lc}">${esc(t.t)}</span><span class="ev-status">${dn?"Despachada":"Pendiente"}</span></div>`;
     }).join("")+'</div>';
   }
   $("grid").innerHTML=h;
@@ -623,9 +673,31 @@ function tog(id){
 $("grid").onclick=e=>{
   const c=e.target.closest(".ev-check");
   if(c){e.stopPropagation();const b=c.closest(".ev");if(b)tog(b.dataset.id);return}
+  if(e.target.closest("[data-action=paste]")){e.stopPropagation();pasteTask();return}
   const b=e.target.closest(".ev");
-  if(b)edit(b.dataset.id);
+  if(b){SEL=b.dataset.id;SLOT=null;edit(b.dataset.id);render();return}
+  const col=e.target.closest(".col");
+  if(col){
+    const R=PHONE.matches?84:56,y=e.clientY-col.getBoundingClientRect().top;
+    const m=S.hi*60+Math.floor(y/R*2)*30;
+    if(m>=S.hf*60)return;
+    SLOT={day:+col.dataset.col,min:m};render();
+    if(!CLIP)toast("Espacio seleccionado. Copia una actividad (Ctrl+C) para pegarla aquí.");
+  }
 };
+$("grid").addEventListener("mouseover",e=>{const b=e.target.closest(".ev");HOV=b?b.dataset.id:null});
+$("grid").addEventListener("mouseleave",()=>HOV=null);
+document.addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)&&e.key!="Escape")return;
+  const tg=e.target,typing=tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable);
+  const clk=document.querySelector(".clk-bg");if(clk&&!clk.hidden)return;
+  if(e.key=="Escape"){if(SLOT||SEL){SLOT=null;SEL=null;render()}return}
+  if(typing)return;
+  if(window.getSelection&&String(window.getSelection()).trim())return;
+  const k=e.key.toLowerCase();
+  if(k=="c"){const id=HOV||SEL||eid;if(id){e.preventDefault();copyTask(id)}}
+  else if(k=="v"&&CLIP){e.preventDefault();pasteTask()}
+});
 $("grid").onkeydown=e=>{
   if((e.key=="Enter"||e.key==" ")&&e.target.classList.contains("ev")){e.preventDefault();edit(e.target.dataset.id)}
 };
@@ -856,7 +928,7 @@ function mode(id){
   $("ftt").textContent=e?"Editar actividad":"Nueva actividad";
   $("fst").textContent=e?"Los cambios aplican a todas las semanas":"Se repite cada semana";
   $("sb").textContent=e?"Guardar cambios":"Agregar actividad";
-  ["dl","xd","xc"].forEach(i=>$(i).style.display=e?"":"none");
+  ["dl","xd","xc","xcp"].forEach(i=>$(i).style.display=e?"":"none");
 }
 function edit(id){
   const t=S.tasks.find(x=>x.id==id);
@@ -902,6 +974,7 @@ $("xd").onclick=()=>{
   commit(s=>{s.tasks=s.tasks.filter(x=>x.id!=id);Object.keys(s.done).forEach(k=>{if(k.endsWith(":"+id))delete s.done[k]})},"Elimina: "+tt);
   window.scrollTo({top:0});
 };
+$("xcp").onclick=()=>{const id=eid;mode(null);$("f").reset();copyTask(id);$("grid").scrollIntoView({behavior:"smooth",block:"start"})};
 $("xc").onclick=()=>{mode(null);$("f").reset()};
 
 let rt=null;
