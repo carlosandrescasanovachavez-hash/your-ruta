@@ -311,6 +311,40 @@ html[data-theme=dark] .clk-tm button.on{color:#05192a}
 @media(max-width:700px){.slot .paste{font-size:9.5px;padding:3px 4px}.col{cursor:pointer}}
 html[data-theme=dark] .add.sec2{background:#1d2e40;color:#cfe3f5}
 html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
+
+/* ---- Usuarios ---- */
+.robox{display:none;background:#f3f7fa;border:1px dashed #c9d6e2;border-radius:12px;padding:14px;font-size:13px;color:var(--mut);line-height:1.45}
+.robox .add{display:block;width:100%;margin-top:10px}
+body.ro .robox{display:block}
+body.ro #f,body.ro .card .del:has(#rst){display:none}
+body.ro .ev-check{display:none}
+body.ro .up input{pointer-events:none;opacity:.45}
+body.ro .col{cursor:default}
+.fmod{font-size:12px;color:var(--mut);margin:-4px 0 8px}
+.mdl-bg{position:fixed;inset:0;background:#0f274066;display:flex;align-items:center;justify-content:center;z-index:110;padding:16px;animation:clkf .15s ease}
+.mdl{display:block;background:var(--card);color:var(--ink);border-radius:20px;width:380px;max-width:100%;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 24px 60px #0f274055;animation:clkp .18s ease}
+.mdl-hd{background:linear-gradient(135deg,#0b4d72,#063b5b);color:#fff;padding:16px 20px;font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mdl-x{border:0;background:#ffffff22;color:#fff;border-radius:8px;width:30px;height:30px;font-size:14px}
+.mdl-bd{padding:16px 20px 4px;display:grid;gap:10px}
+.mdl-bd label{display:grid;gap:4px;font-size:13px;font-weight:700}
+.mdl-bd label.mdl-ck{display:flex;align-items:center;gap:8px;font-weight:600}
+.mdl-ck input{width:auto}
+.mdl-p{margin:0;font-size:13.5px;line-height:1.5}
+.mdl-note{margin:0;font-size:12px;color:var(--mut)}
+.mdl-err{margin:0;color:#b23a3a;font-weight:700;font-size:13px}
+.mdl-h3{margin:6px 0 0;font-size:14px}
+.mdl-menu{display:grid;gap:8px}
+.mdl-menu button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;text-align:left;font-weight:700;font-size:14px}
+.ulist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ulist li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.ulist li div{flex:1;min-width:0}
+.ulist small{display:block;color:var(--mut);font-size:11.5px}
+.ulist button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 8px;font-size:12px;font-weight:700}
+.ulist button.rm{color:#b23a3a}
+@media(hover:hover){.mdl-menu button:hover,.ulist button:hover{background:#eef5fa}}
+html[data-theme=dark] .robox{background:#152536;border-color:#34506b}
+html[data-theme=dark] .mdl-hd{background:linear-gradient(135deg,#0a2c44,#05192a)}
+@media(hover:hover){html[data-theme=dark] .mdl-menu button:hover,html[data-theme=dark] .ulist button:hover{background:#1b2f44}}
 </style>
 </head>
 <body>
@@ -323,6 +357,7 @@ html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
     <p>Organiza · Programa · Controla</p>
   </div>
   <div class="date" id="date"></div>
+  <button type="button" class="theme" id="acct" hidden></button>
   <button type="button" class="theme" id="theme"></button>
 </header>
 
@@ -331,7 +366,7 @@ html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
 <div class="main">
   <section class="card">
     <h2>Plan semanal <span id="sync" class="sync"></span></h2>
-    <p class="sub">Toca una actividad para editarla · Pulsa ✓ para marcarla como despachada</p>
+    <p class="sub" id="planSub">Toca una actividad para editarla · Pulsa ✓ para marcarla como despachada</p>
     <div class="nav">
       <label>Inicio <select id="hIni" class="hsel"></select></label>
       <label>Término <select id="hFin" class="hsel"></select></label>
@@ -352,6 +387,7 @@ html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
       <p class="sub" id="teamTxt">Conectando…</p>
       <button type="button" class="add" id="share" style="width:100%" hidden>Compartir enlace del equipo</button>
       <p class="del" id="teamNote" hidden>Cualquiera con este enlace puede ver y editar el plan. Compártelo solo con el equipo.</p>
+      <button type="button" class="add sec2" id="setupAuth" style="width:100%;margin-top:8px" hidden>🔐 Activar ingreso con usuario</button>
     </section>
 
     <section class="card">
@@ -363,6 +399,8 @@ html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
     <section class="card" style="margin-top:12px">
       <h2 id="ftt">Nueva actividad</h2>
       <p class="sub" id="fst">Se repite cada semana</p>
+      <div class="robox" id="roBox">🔒 Solo las personas con usuario pueden agregar, editar o tachar actividades.<button type="button" class="add" id="roLogin">Ingresar con mi usuario</button></div>
+      <p class="fmod" id="fmod" hidden></p>
       <form id="f">
         <input class="f" id="ft" placeholder="Nombre de la actividad" required aria-label="Nombre">
         <select id="fd" aria-label="Día">
@@ -475,15 +513,17 @@ const validDoc=d=>d&&typeof d.tasks=="object"&&typeof d.done=="object"&&Object.v
 
 /* Aplica un cambio: compara antes/después y marca con la hora sólo lo que cambió */
 function commit(op){
+  if(!canEdit()){toast("Ingresa con tu usuario para hacer cambios.");render();return}
+  const U=ME?ME.name:undefined;
   const before=view(doc),after=clone(before);op(after);
   const now=Date.now(),bt={},at={};
   before.tasks.forEach(t=>bt[t.id]=t);after.tasks.forEach(t=>at[t.id]=t);
   new Set([...Object.keys(bt),...Object.keys(at)]).forEach(id=>{
-    if(!at[id])doc.tasks[id]={del:1,ts:now};
-    else if(JSON.stringify(at[id])!==JSON.stringify(bt[id])){const t=at[id];doc.tasks[id]={day:t.day,s:t.s,e:t.e,t:t.t,a:t.a,ts:now}}
+    if(!at[id])doc.tasks[id]={del:1,ts:now,u:U};
+    else if(JSON.stringify(at[id])!==JSON.stringify(bt[id])){const t=at[id];doc.tasks[id]={day:t.day,s:t.s,e:t.e,t:t.t,a:t.a,ts:now,u:U}}
   });
   new Set([...Object.keys(before.done),...Object.keys(after.done)]).forEach(k=>{
-    if(!!after.done[k]!==!!before.done[k])doc.done[k]={v:!!after.done[k],ts:now};
+    if(!!after.done[k]!==!!before.done[k])doc.done[k]={v:!!after.done[k],ts:now,u:U};
   });
   saveDoc();refresh();publish(0);
 }
@@ -497,6 +537,173 @@ async function initRoom(secret){
 async function seal(o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},KEY,TE.encode(JSON.stringify(o))));return"v1."+b64(iv)+"."+b64(ct)}
 async function unseal(t){const p=t.split(".");if(p[0]!="v1"||p.length!=3)throw 0;return JSON.parse(TD.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(p[1])},KEY,unb64(p[2]))))}
 
+/* ================= USUARIOS =================
+   - Ver el plan: cualquiera con el enlace.  Agregar, editar o tachar: solo con usuario y contraseña.
+   - Cada usuario tiene su propia llave de firma (ECDSA). La llave viaja cifrada con su contraseña
+     (PBKDF2 + AES-GCM): sin la contraseña no sirve.
+   - Cada cambio va firmado por quien lo hizo; los teléfonos rechazan cambios sin una firma válida.
+   - La lista de usuarios la firma un administrador. El primero en activar el ingreso queda como dueño. */
+let AUTH=null,KEYS={},ME=null;
+const ECA={name:"ECDSA",namedCurve:"P-256"},ECS={name:"ECDSA",hash:"SHA-256"};
+const K=n=>"psi_"+n+"_"+(ROOM||"").slice(0,10);
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const pubCache={};
+async function pubKey(j){const id=j.x+j.y;return pubCache[id]||(pubCache[id]=await crypto.subtle.importKey("jwk",{kty:"EC",crv:"P-256",x:j.x,y:j.y,ext:true},ECA,false,["verify"]))}
+async function signStr(priv,str){return b64(new Uint8Array(await crypto.subtle.sign(ECS,priv,TE.encode(str))))}
+async function verifyStr(j,sig,str){try{return await crypto.subtle.verify(ECS,await pubKey(j),unb64(sig),TE.encode(str))}catch(e){return false}}
+const authBody=a=>JSON.stringify({owner:a.owner,users:a.users,v:a.v});
+async function authSelfOk(a){const u=a&&a.users&&a.users[a.by];return!!(u&&u.role=="admin"&&a.users[a.owner]&&typeof a.v=="number"&&await verifyStr(u.pub,a.sig,authBody(a)))}
+async function authUpdateOk(a,t){const u=t.users[a.by];return!!(u&&u.role=="admin"&&a.owner==t.owner&&a.users&&a.users[a.owner]&&await verifyStr(u.pub,a.sig,authBody(a)))}
+async function passKey(pass,salt){const base=await crypto.subtle.importKey("raw",TE.encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function wrapPriv(priv,pass){
+  const jwk=await crypto.subtle.exportKey("jwk",priv),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const w=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await passKey(pass,salt),TE.encode(JSON.stringify(jwk))));
+  return{s:b64(salt),i:b64(iv),w:b64(w),ts:Date.now()};
+}
+async function unwrapPriv(rec,pass){return JSON.parse(TD.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(rec.i)},await passKey(pass,unb64(rec.s)),unb64(rec.w))))}
+const importPriv=jwk=>crypto.subtle.importKey("jwk",jwk,ECA,true,["sign"]);
+async function newUser(name,role,pass){
+  const kp=await crypto.subtle.generateKey(ECA,true,["sign","verify"]);
+  const pj=await crypto.subtle.exportKey("jwk",kp.publicKey);
+  const uid="u"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  return{uid,user:{name,role,pub:{x:pj.x,y:pj.y}},rec:await wrapPriv(kp.privateKey,pass),priv:kp.privateKey};
+}
+async function signAuth(a,by,priv){a.by=by;a.sig=await signStr(priv,authBody(a));return a}
+const canEdit=()=>!AUTH||!!ME;
+const isAdmin=()=>!!(ME&&AUTH&&AUTH.users[ME.uid]&&AUTH.users[ME.uid].role=="admin");
+function needLogin(){toast("Para editar o tachar, ingresa con tu usuario.");openLogin()}
+async function loadAuth(){
+  AUTH=lsGet(K("auth"));KEYS=lsGet(K("keys"))||{};
+  const m=lsGet(K("me"));
+  if(AUTH&&m&&AUTH.users[m.uid]&&AUTH.users[m.uid].pub.x==m.jwk.x){try{ME={uid:m.uid,name:AUTH.users[m.uid].name,priv:await importPriv(m.jwk),x:m.jwk.x}}catch(e){}}
+  uiAuth();
+}
+function checkMe(){
+  if(ME&&!(AUTH.users[ME.uid]&&AUTH.users[ME.uid].pub.x==ME.x)){
+    const was=!!AUTH.users[ME.uid];logout();toast(was?"Tu contraseña fue cambiada por un administrador. Vuelve a ingresar.":"Tu usuario fue quitado del plan.");
+  } else if(ME)ME.name=AUTH.users[ME.uid].name;
+}
+function logout(){ME=null;lsSet(K("me"),null);mode(null);$("f").reset();uiAuth();render()}
+function uiAuth(){
+  const on=!!ROOM,b=$("acct");
+  b.hidden=!on||!AUTH;
+  if(AUTH)b.textContent=ME?"👤 "+ME.name:"🔑 Ingresar";
+  $("setupAuth").hidden=!(on&&!AUTH);
+  $("teamNote").textContent=AUTH?"Cualquiera con este enlace puede VER el plan. Para editar o tachar hay que ingresar con usuario.":"Cualquiera con este enlace puede ver y editar el plan. Compártelo solo con el equipo.";
+  document.body.classList.toggle("ro",!canEdit());
+  $("planSub").textContent=canEdit()?"Toca una actividad para editarla · Pulsa ✓ para marcarla como despachada":"Solo lectura · para agregar, editar o tachar, toca 🔑 Ingresar arriba";
+  $("rst").parentNode.hidden=!!AUTH&&!isAdmin();
+}
+
+/* --- Ventanas (ingresar, usuarios, contraseña) --- */
+function modal(title,html,onOk,okTxt){
+  const bg=document.createElement("div");bg.className="mdl-bg";
+  bg.innerHTML=`<form class="mdl" role="dialog" aria-modal="true"><div class="mdl-hd">${title}<button type="button" class="mdl-x" aria-label="Cerrar">✕</button></div><div class="mdl-bd">${html}<p class="mdl-err" hidden></p></div><div class="clk-ft">${okTxt?`<button type="button" class="no">Cancelar</button><button class="ok">${okTxt}</button>`:`<button type="button" class="no">Cerrar</button>`}</div></form>`;
+  document.body.appendChild(bg);
+  const f=bg.querySelector("form"),err=bg.querySelector(".mdl-err"),close=()=>bg.remove();
+  bg.querySelectorAll(".no,.mdl-x").forEach(x=>x.onclick=close);
+  bg.onclick=e=>{if(e.target==bg)close()};
+  bg.addEventListener("keydown",e=>{if(e.key=="Escape")close()});
+  f.onsubmit=async e=>{e.preventDefault();if(!onOk)return close();
+    const ok=f.querySelector(".ok");ok.disabled=true;const t=ok.textContent;ok.textContent="Un momento…";err.hidden=true;
+    try{const r=await onOk(f);if(r!==false)close()}catch(x){err.textContent=x&&x.msg||"No se pudo completar. Intenta de nuevo.";err.hidden=false}
+    ok.disabled=false;ok.textContent=t};
+  setTimeout(()=>{const i=f.querySelector("input,select");if(i)i.focus()},30);
+  return{bg,f,close};
+}
+const fail=m=>{throw{msg:m}};
+const checkPass=(a,b)=>{if(a.length<6)fail("La contraseña debe tener al menos 6 caracteres.");if(b!=null&&a!==b)fail("Las contraseñas no coinciden.")};
+function openSetup(){
+  modal("Activar ingreso con usuario",`<p class="mdl-p">Desde ahora, el plan se podrá <b>ver</b> con el enlace, pero solo podrán <b>agregar, editar o tachar</b> las personas con usuario.<br>Tú quedas como <b>administrador</b> y podrás crear los usuarios del equipo.</p>
+    <label>Tu nombre<input name="n" required maxlength="30" autocomplete="username"></label>
+    <label>Contraseña<input name="p" type="password" required autocomplete="new-password"></label>
+    <label>Repite la contraseña<input name="p2" type="password" required autocomplete="new-password"></label>
+    <p class="mdl-note">Anota tu contraseña: si la olvidas, nadie la puede recuperar.</p>`,async f=>{
+    const n=f.n.value.trim();if(!n)fail("Escribe tu nombre.");checkPass(f.p.value,f.p2.value);
+    if(AUTH)fail("El ingreso con usuario ya fue activado por otra persona.");
+    const u=await newUser(n,"admin",f.p.value);
+    const a=await signAuth({owner:u.uid,users:{[u.uid]:u.user},v:1},u.uid,u.priv);
+    AUTH=a;KEYS={[u.uid]:u.rec};lsSet(K("auth"),AUTH);lsSet(K("keys"),KEYS);
+    await setMe(u.uid,u.priv,true);publish(0);
+    toast("Listo. Ahora crea los usuarios del equipo en 👤 "+n+" → Usuarios.");
+  },"Activar");
+}
+async function setMe(uid,priv,remember){
+  const jwk=await crypto.subtle.exportKey("jwk",priv);
+  ME={uid,name:AUTH.users[uid].name,priv,x:jwk.x};
+  lsSet(K("me"),remember?{uid,jwk}:null);uiAuth();render();
+}
+function openLogin(){
+  if(!AUTH)return;
+  const opts=Object.keys(AUTH.users).sort((a,b)=>AUTH.users[a].name.localeCompare(AUTH.users[b].name)).map(u=>`<option value="${u}">${esc(AUTH.users[u].name)}</option>`).join("");
+  modal("Ingresar",`<label>Usuario<select name="u">${opts}</select></label>
+    <label>Contraseña<input name="p" type="password" required autocomplete="current-password"></label>
+    <label class="mdl-ck"><input type="checkbox" name="r" checked> Recordarme en este equipo</label>`,async f=>{
+    const uid=f.u.value,rec=KEYS[uid];
+    if(!rec)fail("Este usuario aún no está listo en este equipo. Espera unos segundos con conexión e intenta otra vez.");
+    let jwk;try{jwk=await unwrapPriv(rec,f.p.value)}catch(e){fail("Contraseña incorrecta.")}
+    if(jwk.x!==AUTH.users[uid].pub.x)fail("Esta contraseña ya no es válida. Pide una nueva al administrador.");
+    await setMe(uid,await importPriv(jwk),f.r.checked);
+    toast("Hola, "+AUTH.users[uid].name+". Ya puedes editar.");
+  },"Ingresar");
+}
+function openAccount(){
+  if(!ME)return openLogin();
+  const m=modal("👤 "+esc(ME.name),`<div class="mdl-menu">
+    ${isAdmin()?`<button type="button" data-a="users">👥 Usuarios del equipo</button>`:""}
+    <button type="button" data-a="pass">🔑 Cambiar mi contraseña</button>
+    <button type="button" data-a="out">🚪 Salir</button></div>`,null);
+  m.bg.querySelector(".mdl-menu").onclick=e=>{const a=e.target.closest("[data-a]");if(!a)return;m.close();
+    if(a.dataset.a=="users")openUsers();else if(a.dataset.a=="pass")openPass();else{logout();toast("Sesión cerrada.")}};
+}
+function openPass(){
+  modal("Cambiar mi contraseña",`<label>Nueva contraseña<input name="p" type="password" required autocomplete="new-password"></label>
+    <label>Repite la contraseña<input name="p2" type="password" required autocomplete="new-password"></label>`,async f=>{
+    checkPass(f.p.value,f.p2.value);
+    KEYS[ME.uid]=await wrapPriv(ME.priv,f.p.value);lsSet(K("keys"),KEYS);publish(0);
+    const m=lsGet(K("me"));if(m)lsSet(K("me"),m);
+    toast("Contraseña cambiada.");
+  },"Guardar");
+}
+async function saveAuth(mut){
+  const a=clone(AUTH);mut(a);a.v=AUTH.v+1;await signAuth(a,ME.uid,ME.priv);
+  AUTH=a;lsSet(K("auth"),AUTH);
+  Object.keys(KEYS).forEach(u=>{if(!AUTH.users[u])delete KEYS[u]});lsSet(K("keys"),KEYS);
+  uiAuth();publish(0);
+}
+function openUsers(){
+  const list=()=>Object.keys(AUTH.users).sort((a,b)=>AUTH.users[a].name.localeCompare(AUTH.users[b].name)).map(u=>{const x=AUTH.users[u];
+    return `<li><div><b>${esc(x.name)}</b><small>${u==AUTH.owner?"Dueño · administrador":x.role=="admin"?"Administrador":"Editor"}${u==ME.uid?" · tú":""}</small></div>
+      ${u!=ME.uid?`<button type="button" data-r="${u}" title="Darle una contraseña nueva">Nueva clave</button>`:""}
+      ${u!=AUTH.owner&&u!=ME.uid?`<button type="button" class="rm" data-d="${u}">Quitar</button>`:""}</li>`}).join("");
+  const m=modal("👥 Usuarios del equipo",`<ul class="ulist">${list()}</ul>
+    <h3 class="mdl-h3">Agregar usuario</h3>
+    <label>Nombre<input name="n" maxlength="30" autocomplete="off"></label>
+    <label>Contraseña inicial<input name="p" type="password" autocomplete="new-password"></label>
+    <label>Permiso<select name="r"><option value="editor">Editor: agrega, edita y tacha</option><option value="admin">Administrador: además maneja usuarios</option></select></label>
+    <p class="mdl-note">Dale el nombre y la contraseña a la persona. Después puede cambiarla en 👤 → Cambiar mi contraseña.</p>`,async f=>{
+    const n=f.n.value.trim();if(!n)fail("Escribe el nombre del usuario.");checkPass(f.p.value);
+    if(Object.values(AUTH.users).some(x=>x.name.toLowerCase()==n.toLowerCase()))fail("Ya existe un usuario con ese nombre.");
+    const u=await newUser(n,f.r.value,f.p.value);KEYS[u.uid]=u.rec;
+    await saveAuth(a=>{a.users[u.uid]=u.user});
+    f.n.value="";f.p.value="";m.bg.querySelector(".ulist").innerHTML=list();
+    toast("Usuario "+n+" creado.");return false;
+  },"Agregar usuario");
+  m.bg.querySelector(".ulist").onclick=async e=>{
+    const d=e.target.closest("[data-d]"),r=e.target.closest("[data-r]");
+    if(d){const u=d.dataset.d,nm=AUTH.users[u].name;if(!confirm("¿Quitar a "+nm+"? Ya no podrá editar."))return;
+      await saveAuth(a=>{delete a.users[u]});m.bg.querySelector(".ulist").innerHTML=list();toast(nm+" fue quitado.")}
+    if(r){const u=r.dataset.r,x=AUTH.users[u],p=prompt("Nueva contraseña para "+x.name+" (mínimo 6 caracteres):");if(p==null)return;
+      if(p.length<6){alert("La contraseña debe tener al menos 6 caracteres.");return}
+      const nu=await newUser(x.name,x.role,p);KEYS[u]=nu.rec;
+      await saveAuth(a=>{a.users[u]={...x,pub:nu.user.pub}});m.bg.querySelector(".ulist").innerHTML=list();toast("Contraseña nueva para "+x.name+".")}
+  };
+}
+$("acct").onclick=openAccount;
+$("roLogin").onclick=openLogin;
+$("setupAuth").onclick=openSetup;
+
 /* --- Relevo --- */
 function setSync(txt,ok){const el=$("sync");if(el){el.textContent=txt;el.className="sync "+(ok?"ok":"bad")}}
 function status(){
@@ -507,17 +714,47 @@ function publish(delay){
   clearTimeout(pubTimer);
   pubTimer=setTimeout(async()=>{
     if(!KEY)return;
-    const p=await seal({doc});
+    let msg;
+    if(AUTH){
+      if(!ME)return;                       // sin usuario: solo lectura, no se sube nada
+      const body=JSON.stringify({doc,auth:AUTH,keys:KEYS});
+      msg={p:body,by:ME.uid,sig:await signStr(ME.priv,body)};
+    } else msg={doc};
+    const p=await seal(msg);
     clients.forEach(c=>{if(c.connected)c.publish(TOPIC,p,{qos:1,retain:true})});
   },delay);
 }
+const repair=()=>publish(1500+Math.random()*2000);   // mensaje dañado, ajeno o sin firma válida: se vuelve a subir el plan bueno
 async function receive(str){
-  let o;try{o=await unseal(str)}catch(e){publish(1500+Math.random()*2000);return}   // mensaje dañado o ajeno: se vuelve a subir el plan bueno
-  if(!o||!validDoc(o.doc))return;
+  let o;try{o=await unseal(str)}catch(e){repair();return}
+  if(!o)return;
+  let rdoc,ahead=false;
+  if(o.p){
+    let inner;try{inner=JSON.parse(o.p)}catch(e){repair();return}
+    const ra=inner.auth,rk=inner.keys||{};
+    let A2=AUTH;
+    if(!AUTH){if(!(await authSelfOk(ra))){repair();return}A2=ra}             // primer contacto: se adopta la lista de usuarios
+    else if(ra&&ra.v>AUTH.v&&await authUpdateOk(ra,AUTH))A2=ra;              // lista nueva firmada por un administrador
+    const su=A2.users[o.by];
+    if(!su||!(await verifyStr(su.pub,o.sig,o.p))){repair();return}           // firma de alguien que no es usuario: se ignora
+    let fresh=false;
+    if(A2!==AUTH){fresh=!AUTH;AUTH=A2;lsSet(K("auth"),AUTH);checkMe()}
+    if(fresh&&validDoc(inner.doc)){doc=clone(inner.doc);saveDoc();refresh()}   // primera vez con usuarios: se toma el plan oficial y se descartan cambios locales sin firma
+    ahead=!ra||ra.v<AUTH.v;
+    let kc=false;
+    Object.keys(rk).forEach(u=>{if(AUTH.users[u]&&rk[u]&&(!KEYS[u]||rk[u].ts>KEYS[u].ts)){KEYS[u]=rk[u];kc=true}});
+    Object.keys(KEYS).forEach(u=>{if(!AUTH.users[u]){delete KEYS[u];kc=true}else if(!rk[u]||KEYS[u].ts>rk[u].ts)ahead=true});
+    if(kc)lsSet(K("keys"),KEYS);
+    rdoc=inner.doc;uiAuth();
+  } else {
+    if(AUTH){repair();return}   // mensaje antiguo sin firma: no vale cuando hay usuarios
+    rdoc=o.doc;
+  }
+  if(!validDoc(rdoc))return;
   gotRemote=true;
-  const m=merge(doc,o.doc);
+  const m=merge(doc,rdoc);
   if(JSON.stringify(m)!==JSON.stringify(doc)){doc=m;saveDoc();refresh()}
-  if(newer(doc,o.doc))publish(800+Math.random()*1500);  // este teléfono tiene cambios que el relevo no tiene
+  if(ahead||newer(doc,rdoc))publish(800+Math.random()*1500);  // este teléfono tiene cambios que el relevo no tiene
 }
 function connectTeam(){
   if(!window.mqtt){setSync("Sin conexión con el relevo",false);return}
@@ -544,6 +781,7 @@ async function startTeam(){
   try{await initRoom(ROOM)}catch(e){ROOM=null;$("teamTxt").textContent="Este navegador no permite la conexión segura. Abre la página desde el enlace https.";status();return}
   $("teamTxt").textContent="Conectado al plan del equipo: lo que edites lo ven todos al instante.";
   $("share").hidden=false;$("teamNote").hidden=false;
+  await loadAuth();
   connectTeam();
   window.addEventListener("online",status);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)status()});
@@ -672,12 +910,12 @@ function tog(id){
 
 $("grid").onclick=e=>{
   const c=e.target.closest(".ev-check");
-  if(c){e.stopPropagation();const b=c.closest(".ev");if(b)tog(b.dataset.id);return}
+  if(c){e.stopPropagation();if(!canEdit())return needLogin();const b=c.closest(".ev");if(b)tog(b.dataset.id);return}
   if(e.target.closest("[data-action=paste]")){e.stopPropagation();pasteTask();return}
   const b=e.target.closest(".ev");
-  if(b){SEL=b.dataset.id;SLOT=null;edit(b.dataset.id);render();return}
+  if(b){if(!canEdit())return needLogin();SEL=b.dataset.id;SLOT=null;edit(b.dataset.id);render();return}
   const col=e.target.closest(".col");
-  if(col){
+  if(col&&canEdit()){
     const R=PHONE.matches?84:56,y=e.clientY-col.getBoundingClientRect().top;
     const m=S.hi*60+Math.floor(y/R*2)*30;
     if(m>=S.hf*60)return;
@@ -695,6 +933,7 @@ document.addEventListener("keydown",e=>{
   if(typing)return;
   if(window.getSelection&&String(window.getSelection()).trim())return;
   const k=e.key.toLowerCase();
+  if(!canEdit())return;
   if(k=="c"){const id=HOV||SEL||eid;if(id){e.preventDefault();copyTask(id)}}
   else if(k=="v"&&CLIP){e.preventDefault();pasteTask()}
 });
@@ -929,6 +1168,7 @@ function mode(id){
   $("fst").textContent=e?"Los cambios aplican a todas las semanas":"Se repite cada semana";
   $("sb").textContent=e?"Guardar cambios":"Agregar actividad";
   ["dl","xd","xc","xcp"].forEach(i=>$(i).style.display=e?"":"none");
+  if(!e)$("fmod").hidden=true;
 }
 function edit(id){
   const t=S.tasks.find(x=>x.id==id);
@@ -936,6 +1176,9 @@ function edit(id){
   mode(id);
   $("ft").value=t.t;$("fd").value=t.day;$("fa").value=t.a;setT("fs",t.s);setT("fe",t.e);
   $("fdn").checked=!!S.done[key(t)];
+  const r=doc&&doc.tasks[id];
+  $("fmod").hidden=!(r&&r.u);
+  if(r&&r.u){const d=new Date(r.ts);$("fmod").textContent="Último cambio: "+r.u+" · "+d.getDate()+" "+MS[d.getMonth()]+" "+pad2(d.getHours())+":"+pad2(d.getMinutes())}
   $("f").scrollIntoView({behavior:"smooth",block:"center"});
   $("ft").focus({preventScroll:true});
 }
