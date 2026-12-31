@@ -306,6 +306,13 @@ html[data-theme=dark] .clk-tm button.on{color:#05192a}
 .slot .paste{pointer-events:auto;border:0;background:var(--accent);color:#fff;font-weight:800;font-size:11px;border-radius:7px;padding:4px 8px;white-space:nowrap;box-shadow:0 3px 10px #0f7f7a55;cursor:pointer}
 .col{cursor:cell}
 .add.sec2{background:#e6eef5;color:var(--navy)}
+#gate[hidden]{display:none}
+.gate{width:min(380px,100%);display:block}
+.gate label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+.gate input{width:100%;font-size:16px;padding:11px 12px}
+.gate .add{width:100%;margin-top:8px;padding:12px}
+.gate .gmsg{min-height:20px;margin:10px 0 2px;font-size:13px;font-weight:600;color:#b23a3a}
+html[data-theme=dark] .gate .gmsg{color:#ff8a8a}
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#0f2740;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:13px;box-shadow:0 10px 30px #0f274055;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:120;max-width:min(560px,calc(100vw - 32px));text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:700px){.slot .paste{font-size:9.5px;padding:3px 4px}.col{cursor:pointer}}
@@ -351,6 +358,8 @@ html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
       <h2>Equipo</h2>
       <p class="sub" id="teamTxt">Conectando…</p>
       <button type="button" class="add" id="share" style="width:100%" hidden>Compartir enlace del equipo</button>
+      <button type="button" class="add" id="enter" style="width:100%" hidden>Ingresar con la clave</button>
+      <button type="button" class="add sec2" id="bak" style="width:100%;margin-top:8px" hidden>Descargar respaldo</button>
       <p class="del" id="teamNote" hidden>Cualquiera con este enlace puede ver y editar el plan. Compártelo solo con el equipo.</p>
     </section>
 
@@ -391,10 +400,25 @@ html[data-theme=dark] #toast{background:#e3ebf3;color:#0b1520}
 <div class="footer">Planificación semanal · Lago Sofía · Datos compartidos al instante con el equipo · cada teléfono guarda una copia</div>
 </div>
 
+<!-- Ingreso del equipo (solo con Supabase configurado) -->
+<div class="clk-bg" id="gate" hidden>
+  <form class="card gate" id="gateF" role="dialog" aria-modal="true" aria-labelledby="gT">
+    <h2 id="gT">Ingreso del equipo</h2>
+    <p class="sub">Solo se pide una vez en este teléfono.</p>
+    <label for="gName">Tu nombre</label>
+    <input id="gName" autocomplete="name" maxlength="40" required placeholder="Nombre y apellido">
+    <label for="gKey">Clave del equipo</label>
+    <input id="gKey" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" required placeholder="palabra-palabra-palabra-0000">
+    <p class="gmsg" id="gMsg" role="alert"></p>
+    <button class="add" id="gOk">Entrar</button>
+    <button type="button" class="add sec2" id="gNo">Ahora no</button>
+  </form>
+</div>
+
 <!-- Área de impresión: se llena al generar el PDF -->
 <div id="printArea"></div>
 
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="config.js"></script>
 <script>
 const A={1:["Muestreo","🔬"],2:["Tratamiento","💊"],3:["Manejos","🐟"],4:["Rutina","🔁"],5:["Calidad de Agua","💧"],6:["Mantención","🔧"],7:["Gestión","📋"]};
 const COL={1:"#1d6fe0",2:"#d6336c",3:"#10a3a3",4:"#7a4be0",5:"#1fa75a",6:"#e07a12",7:"#5b6f84"};
@@ -473,19 +497,116 @@ function merge(a,b){const o=clone(a);["tasks","done"].forEach(m=>{Object.keys(b[
 function newer(a,b){return["tasks","done"].some(m=>Object.keys(a[m]).some(k=>wins(a[m][k],(b[m]||{})[k])))}
 const validDoc=d=>d&&typeof d.tasks=="object"&&typeof d.done=="object"&&Object.values(d.tasks).every(x=>x&&typeof x.ts=="number")&&Object.values(d.done).every(x=>x&&typeof x.ts=="number");
 
+/* ================= NUBE (Supabase) =================
+   Se activa sola cuando config.js tiene la dirección y la clave pública del proyecto.
+   - Cada persona escribe una vez la clave del equipo y su nombre; la base le entrega un pase
+     para ese teléfono. Sin pase no se puede leer ni guardar nada.
+   - PEND son los cambios hechos aquí que la base todavía no confirma: no se pierden sin conexión.
+   - Al entrar por primera vez, el plan que ya tenía este teléfono se combina con el de la base. */
+const SB=window.SB_CONFIG||{},CLOUD=!!(SB.url&&SB.key),SBURL=String(SB.url||"").trim().replace(/\/+$/,"");
+let CL={url:SBURL,pase:null,nombre:"",rev:0,pend:[],inicio:true},cloudBusy=false,cloudAgain=false,cloudOk=false,cloudT=null;
+if(CLOUD)try{const r=JSON.parse(localStorage.getItem("psi_cloud"));if(r&&r.url===SBURL&&Array.isArray(r.pend))CL=r}catch(e){}
+const PEND=new Set(CL.pend);
+const saveCloud=()=>{CL.pend=[...PEND];try{localStorage.setItem("psi_cloud",JSON.stringify(CL))}catch(e){}};
+function mark(m,k){if(CLOUD&&!CL.inicio){PEND.add(m+"|"+k);saveCloud()}}
+const cut=x=>{const i=x.indexOf("|");return[x.slice(0,i),x.slice(i+1)]};
+async function rpc(fn,body){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000),key=String(SB.key).trim();
+  const h={"Content-Type":"application/json",apikey:key};
+  if(key.startsWith("eyJ"))h.Authorization="Bearer "+key;
+  try{
+    const r=await fetch(SBURL+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(body),signal:ac.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return await r.json();
+  }finally{clearTimeout(to)}
+}
+function cloudStatus(){
+  if(!CL.pase)setSync("Falta la clave del equipo",false);
+  else if(!cloudOk)setSync(PEND.size?"Sin conexión · "+PEND.size+(PEND.size==1?" cambio por enviar":" cambios por enviar"):"Sin conexión",false);
+  else setSync(PEND.size?"Guardando…":"Sincronizado",!PEND.size);
+  $("teamTxt").textContent=CL.pase?"Conectado como "+CL.nombre+". Lo que edites lo ve todo el equipo en unos segundos.":"Escribe la clave del equipo para ver y editar el plan compartido. Mientras tanto, los cambios quedan solo en este teléfono.";
+  $("enter").hidden=!!CL.pase;$("share").hidden=!CL.pase;$("bak").hidden=!CL.pase;$("teamNote").hidden=!CL.pase;
+}
+async function cloudSync(){
+  if(!CLOUD||!CL.pase)return;
+  if(cloudBusy){cloudAgain=true;return}
+  cloudBusy=true;clearTimeout(cloudT);
+  try{
+    do{
+      cloudAgain=false;
+      const send=[...PEND].slice(0,300).map(x=>{const[m,k]=cut(x);return{m,k,d:doc[m][k]}}).filter(x=>x.d);
+      const sent=send.map(x=>JSON.stringify(x.d)),pase=CL.pase;
+      const r=await rpc("plan_sincronizar",{p_pase:pase,p_cambios:send,p_desde:CL.rev});
+      if(r.error=="PASE"){CL.pase=null;saveCloud();cloudStatus();openGate("La clave del equipo cambió. Escribe la nueva para seguir.");return}
+      if(r.error||!Array.isArray(r.filas))throw new Error(r.error||"respuesta");
+      const antes=JSON.stringify(doc);
+      send.forEach((x,i)=>{if(JSON.stringify(doc[x.m][x.k])===sent[i])PEND.delete(x.m+"|"+x.k)});
+      if(CL.inicio){
+        // primera vez en este teléfono: sube lo que la base no tiene; las actividades de ejemplo (ts 0) solo si la base está vacía
+        const srv={};r.filas.forEach(f=>srv[f.m+"|"+f.k]=f.d);
+        ["tasks","done"].forEach(m=>Object.keys(doc[m]).forEach(k=>{
+          const l=doc[m][k],v=srv[m+"|"+k];
+          if(!r.filas.length||(l.ts>0&&(!v||l.ts>v.ts)))PEND.add(m+"|"+k);
+          else if(!v)delete doc[m][k];
+        }));
+        CL.inicio=false;
+      }
+      r.filas.forEach(f=>{if(!PEND.has(f.m+"|"+f.k))doc[f.m][f.k]=f.d});
+      (r.malos||[]).forEach(f=>PEND.delete(f.m+"|"+f.k));
+      if(r.malos&&r.malos.length)toast("La base rechazó "+r.malos.length+" cambio(s) con datos no válidos.");
+      CL.rev=r.rev;cloudOk=true;saveDoc();saveCloud();
+      if(JSON.stringify(doc)!==antes)refresh();
+      cloudStatus();
+    }while(PEND.size||cloudAgain);
+  }catch(e){cloudOk=false;console.warn("Sincronización:",e&&e.message);cloudStatus()}
+  finally{
+    cloudBusy=false;clearTimeout(cloudT);
+    if(CL.pase&&!document.hidden)cloudT=setTimeout(cloudSync,Math.max(5,+SB.segundos||10)*1000);
+  }
+}
+function openGate(msg){$("gMsg").textContent=msg||"";$("gName").value=CL.nombre||"";$("gate").hidden=false;$(CL.nombre?"gKey":"gName").focus()}
+$("gateF").onsubmit=async e=>{
+  e.preventDefault();
+  const b=$("gOk");b.disabled=true;$("gMsg").textContent="Un momento…";
+  try{
+    const r=await rpc("plan_entrar",{p_clave:$("gKey").value,p_nombre:$("gName").value});
+    if(r.error||!r.pase){$("gMsg").textContent={CLAVE:"Esa clave no es correcta. Revísala e intenta de nuevo.",NOMBRE:"Escribe tu nombre.",ESPERA:"Hubo muchos intentos fallidos. Espera 10 minutos."}[r.error]||"No se pudo entrar. Intenta de nuevo.";return}
+    // inicio: vuelve a comparar todo el plan de este teléfono con el de la base
+    CL.pase=r.pase;CL.nombre=r.nombre;CL.rev=0;CL.inicio=true;PEND.clear();saveCloud();
+    $("gKey").value="";$("gate").hidden=true;cloudSync();
+  }catch(x){$("gMsg").textContent="No hay conexión con la base de datos. Intenta de nuevo."}
+  finally{b.disabled=false}
+};
+$("gNo").onclick=()=>{$("gate").hidden=true};
+$("enter").onclick=()=>openGate();
+$("bak").onclick=()=>{
+  const u=URL.createObjectURL(new Blob([JSON.stringify({app:"planificacion-incubacion",fecha:new Date().toISOString(),doc},null,1)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=u;a.download="Respaldo_planificacion_"+iso(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+};
+function startCloud(){
+  if(location.hash)history.replaceState(null,"",location.pathname+location.search);   // la clave antigua del enlace ya no se usa
+  $("share").textContent="Compartir página";
+  $("teamNote").textContent="Envía la clave del equipo por separado, nunca junto con el enlace.";
+  cloudStatus();
+  if(CL.pase)cloudSync();else openGate();
+  window.addEventListener("online",cloudSync);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)cloudSync()});
+}
+
 /* Aplica un cambio: compara antes/después y marca con la hora sólo lo que cambió */
 function commit(op){
   const before=view(doc),after=clone(before);op(after);
   const now=Date.now(),bt={},at={};
+  const put=(m,k,v)=>{v.ts=Math.max(now,((doc[m][k]||{}).ts||0)+1);doc[m][k]=v;mark(m,k)};   // siempre más nuevo que lo anterior, aunque el reloj del teléfono esté atrasado
   before.tasks.forEach(t=>bt[t.id]=t);after.tasks.forEach(t=>at[t.id]=t);
   new Set([...Object.keys(bt),...Object.keys(at)]).forEach(id=>{
-    if(!at[id])doc.tasks[id]={del:1,ts:now};
-    else if(JSON.stringify(at[id])!==JSON.stringify(bt[id])){const t=at[id];doc.tasks[id]={day:t.day,s:t.s,e:t.e,t:t.t,a:t.a,ts:now}}
+    if(!at[id])put("tasks",id,{del:1});
+    else if(JSON.stringify(at[id])!==JSON.stringify(bt[id])){const t=at[id];put("tasks",id,{day:t.day,s:t.s,e:t.e,t:t.t,a:t.a})}
   });
   new Set([...Object.keys(before.done),...Object.keys(after.done)]).forEach(k=>{
-    if(!!after.done[k]!==!!before.done[k])doc.done[k]={v:!!after.done[k],ts:now};
+    if(!!after.done[k]!==!!before.done[k])put("done",k,{v:!!after.done[k]});
   });
-  saveDoc();refresh();publish(0);
+  saveDoc();refresh();if(CLOUD)cloudSync();else publish(0);
 }
 
 /* --- Cifrado --- */
@@ -519,7 +640,8 @@ async function receive(str){
   if(JSON.stringify(m)!==JSON.stringify(doc)){doc=m;saveDoc();refresh()}
   if(newer(doc,o.doc))publish(800+Math.random()*1500);  // este teléfono tiene cambios que el relevo no tiene
 }
-function connectTeam(){
+async function connectTeam(){
+  if(!window.mqtt)try{await loadScript("https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js")}catch(e){}
   if(!window.mqtt){setSync("Sin conexión con el relevo",false);return}
   BROKERS.forEach(url=>{
     let c;try{c=mqtt.connect(url,{clientId:"lsp_"+Math.random().toString(36).slice(2,12),clean:true,keepalive:30,reconnectPeriod:5000,connectTimeout:10000})}catch(e){return}
@@ -534,6 +656,7 @@ function connectTeam(){
   status();
 }
 async function startTeam(){
+  if(CLOUD)return startCloud();
   const m=location.hash.match(/k=([A-Za-z0-9_-]{16,})/);
   if(m){ROOM=m[1];try{localStorage.setItem("psi_room",ROOM)}catch(e){}}
   else{try{ROOM=localStorage.getItem("psi_room")}catch(e){}if(ROOM)history.replaceState(null,"","#k="+ROOM)}
@@ -549,7 +672,7 @@ async function startTeam(){
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)status()});
 }
 $("share").onclick=async()=>{
-  const url=location.origin+location.pathname+"#k="+ROOM;
+  const url=location.origin+location.pathname+(CLOUD?"":"#k="+ROOM);
   try{if(navigator.share){await navigator.share({title:"Planificación semanal incubación · Lago Sofía",url});return}}catch(e){if(e&&e.name=="AbortError")return}
   try{await navigator.clipboard.writeText(url);alert("Enlace copiado. Pégalo en WhatsApp o correo para tu equipo.")}catch(e){prompt("Copia este enlace:",url)}
 };
@@ -690,7 +813,7 @@ $("grid").addEventListener("mouseleave",()=>HOV=null);
 document.addEventListener("keydown",e=>{
   if(!(e.ctrlKey||e.metaKey)&&e.key!="Escape")return;
   const tg=e.target,typing=tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable);
-  const clk=document.querySelector(".clk-bg");if(clk&&!clk.hidden)return;
+  if([...document.querySelectorAll(".clk-bg")].some(x=>!x.hidden))return;
   if(e.key=="Escape"){if(SLOT||SEL){SLOT=null;SEL=null;render()}return}
   if(typing)return;
   if(window.getSelection&&String(window.getSelection()).trim())return;
