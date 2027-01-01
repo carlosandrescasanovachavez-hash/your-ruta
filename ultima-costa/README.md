@@ -14,7 +14,8 @@ Quien tenga el link puede entrar a la sala. Para una sala nueva, abre la página
 
 - **Balas:** viajan, pierden velocidad y caen. Cada arma viene reglada a una distancia (`vel` en m/s y `cero` en metros, en `ARMAS`).
 - **Cuerpo:** correr cansa y mueve la mira. En computador, Shift mientras apuntas aguanta la respiración.
-- **Clima:** día, atardecer, llovizna o niebla. Los enemigos ven menos con lluvia y niebla. En línea manda el clima de quien empieza la partida.
+- **Intro:** video de 20 s (`intro.mp4`) que parte solo la primera vez, se puede saltar y se repite con *Ver intro*.
+- **Clima:** amanecer, día, atardecer, llovizna, niebla o noche (o al azar), desde *Cambiar* en el menú. Los enemigos ven menos con lluvia y niebla. En línea manda el clima de quien empieza la partida.
 - **Gráficos:** parten en alta en computador y en media en celular, y bajan solos si el equipo no da. Si los eliges a mano, se respeta tu elección.
 
 ## Archivos
@@ -25,7 +26,7 @@ Quien tenga el link puede entrar a la sala. Para una sala nueva, abre la página
 | `juego.js` | Personajes, armas, enemigos, techos, caídas y partida en línea |
 | `mundo.js` | Pueblo, terreno, casas, árboles y luz |
 | `armas3d.js` | Modelos de las armas |
-| `imagen.js` | Imagen final: sombras de contacto, resplandor, rayos de sol y color (gráficos baja, media o alta) |
+| `imagen.js` | Imagen final: luz que rebota, bruma, exposición automática, sombras de contacto, resplandor, rayos de sol y color (gráficos baja, media o alta) |
 | `sala.js` | Conexión entre teléfonos: se encuentran por relevos MQTT públicos con mensajes cifrados y luego se conectan directo (WebRTC) |
 | `d/`, `tx/`, `soldado.js`, `arbol.js`, `lib/` | Relieve, texturas, personaje, árboles y librerías |
 
