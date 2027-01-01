@@ -41,21 +41,22 @@ button:focus-visible{outline:3px solid #ffd36b;outline-offset:2px}
 #sLis{display:grid;gap:5px;max-width:360px;margin-bottom:10px}#sLis div{display:flex;justify-content:space-between;gap:10px;background:#ffffff17;border-radius:8px;padding:8px 12px;font-size:17px}#sLis .l small{color:var(--v)}#lin label{display:flex;gap:10px;align-items:center;margin-bottom:10px;font-size:16px}#sNi{font:inherit;color:var(--t);background:var(--i);border:0;border-radius:8px;height:44px;padding:0 12px;width:170px}.g button:disabled{opacity:.45}#lin summary{font-size:19px;font-weight:700}
 #pr{position:absolute;left:50%;top:66%;transform:translateX(-50%);text-align:center;width:180px}#pr div{height:7px;border-radius:4px;background:#0009;overflow:hidden;margin-top:3px}#pr i{display:block;height:100%;background:var(--i)}
 #av{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:clamp(20px,5vw,28px);font-weight:700;text-shadow:0 2px 8px #000;text-align:center;width:90vw;transition:opacity .5s}
-#nu{position:absolute;inset:0;overflow:hidden}#nu b{position:absolute;font-size:22px;text-shadow:0 1px 3px #000;will-change:transform}#nu b.x{color:#ff6a4d;font-size:27px}
-.p{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;padding:20px max(22px,6vw) max(26px,5vh);background:linear-gradient(#0d212900 10%,#0d2129e8 74%);z-index:5}
-.p h1{font-weight:700;font-size:clamp(46px,13vw,104px);line-height:.88;margin:0 0 8px;text-transform:none}.p p{margin:0 0 14px;max-width:46ch;font-weight:500;font-size:17px}
+#es{height:4px;margin-top:3px;background:#0009;border-radius:3px;overflow:hidden;transition:opacity .4s;opacity:0}#es i{display:block;height:100%;background:#e9d27a}#es.l i{background:#e5843b}
+.p{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;padding:20px max(22px,6vw) max(26px,5vh);background:linear-gradient(#0d212900 10%,#0d2129e8 74%);z-index:5}
+.p h1{font-weight:700;font-size:clamp(46px,13vw,104px);line-height:.88;margin:auto 0 8px;text-transform:none}.p p{margin:0 0 14px;max-width:46ch;font-weight:500;font-size:17px}
 #bar{height:8px;background:#fff3;border-radius:4px;max-width:340px;overflow:hidden}#bar i{display:block;height:100%;width:3%;background:var(--n)}
 .g{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.g button{min-height:46px;padding:0 18px;border-radius:9px;background:#ffffff1f;font-size:17px}.g button[aria-pressed=true]{background:var(--i);color:var(--t)}.g .go{background:var(--n);color:#1b0c03;font-size:21px;font-weight:700;min-height:56px;padding:0 30px}
 details{font-weight:500;font-size:15px;max-width:70ch}summary{cursor:pointer;min-height:40px;display:flex;align-items:center}details ul{margin:0 0 8px;padding-left:18px}
 #re2{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:12px;max-width:560px;margin:4px 0 18px}#re2 div{font-size:15px;font-weight:500}#re2 b{display:block;font-size:34px;line-height:1;font-weight:700}
 body.pc .t{display:none!important}
 @media(orientation:portrait){#vi{bottom:auto;top:calc(54px + var(--st));width:auto;left:calc(140px + var(--sl));right:calc(10px + var(--sa));transform:none}#fu2,#br{display:none}#av{top:25%}#fe{top:calc(142px + var(--st))}}
+@media(max-height:430px){.p h1{font-size:44px}.p p{margin-bottom:8px}.g{margin-bottom:8px}}
 @media(max-height:380px){#gr{bottom:calc(164px + var(--sb))}#cu{bottom:calc(164px + var(--sb))}#ba{right:calc(166px + var(--sa));bottom:calc(192px + var(--sb))}#map{width:96px;height:96px}#zo{top:calc(110px + var(--st))}#fu2{bottom:calc(168px + var(--sb))}#joy{bottom:calc(22px + var(--sb))}}
 @media(prefers-reduced-motion:reduce){#av{transition:none}}
 </style></head><body>
 <canvas id="c" aria-label="Juego 3D Última Costa"></canvas>
 <div id="hud" hidden>
-<div id="da"></div><div id="sc" hidden></div><div id="nu"></div>
+<div id="da"></div><div id="sc" hidden></div>
 <svg id="di" viewBox="-95 -95 190 190"><path d="M-22-86A89 89 0 0 1 22-86L14-74A75 75 0 0 0-14-74Z"/></svg>
 <div id="mi2"><u class="h a"></u><u class="h b2"></u><u class="v c"></u><u class="v d"></u><s></s></div>
 <svg id="hm" viewBox="0 0 34 34"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg>
@@ -63,7 +64,7 @@ body.pc .t{display:none!important}
 <div id="al"><span>Vivos <b id="nv">20</b></span><span>Bajas <b id="nk">0</b></span><button id="pz" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
 <div id="et"></div><div id="fe"></div><button id="esp" hidden>Dejar de mirar</button><div id="av"></div><div id="pr" hidden><span></span><div><i></i></div></div>
 <button id="pk" hidden></button><button id="tr" hidden></button>
-<div id="vi"><div id="ar"></div><div id="ch"><i></i></div><div id="hp"><i></i></div></div>
+<div id="vi"><div id="ar"></div><div id="ch"><i></i></div><div id="hp"><i></i></div><div id="es"><i></i></div></div>
 <div id="joy" class="t"><i></i></div>
 <button class="b t" id="fu2" aria-label="Disparar con la izquierda"><svg viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/><circle cx="12" cy="12" r="2"/></svg></button>
 <button class="b t" id="fu" aria-label="Disparar"><svg viewBox="0 0 24 24"><path d="M9 20V10c0-3 1.500-6 3-7 1.500 1 3 4 3 7v10zM9 15h6"/></svg></button>
@@ -77,12 +78,12 @@ body.pc .t{display:none!important}
 </div>
 <section class="p" id="ini"><h1>Última Costa</h1><div id="carga"><p id="est" role="status">Cargando…</p><div id="bar"><i></i></div></div>
 <div id="menu" hidden><p>Caes en paracaídas en un pueblo abandonado. Busca armas, mantente dentro de la zona y sé quien quede en pie.</p>
-<div class="g" id="dif"></div><div class="g"><button class="go" id="go">Saltar</button><button id="pan">Pantalla completa</button></div>
+<div class="g" id="dif"></div><div class="g"><button class="go" id="go">Saltar</button><button id="cli">Clima</button><button id="gra">Gráficos</button><button id="pan">Pantalla completa</button></div>
 <details id="lin"><summary>Jugar en línea</summary><p id="sEst" role="status">Conectando…</p><div id="sCo" hidden><button id="sIn" hidden style="background:var(--i);color:var(--t);border-radius:9px;height:46px;padding:0 18px;margin-bottom:10px">Invitar con un link</button><div id="sLis"></div><label>Tu nombre <input id="sNi" maxlength="14" autocomplete="off" placeholder="Jugador"></label>
 <div class="g" id="sMo"><button data-m="eq" aria-pressed="true">En equipo</button><button data-m="tt" aria-pressed="false">Todos contra todos</button></div><div class="g"><button id="sLi" aria-pressed="false">Marcar que estoy listo</button><button class="go" id="sGo" disabled>Empezar en línea</button></div></div></details>
 <details><summary>Controles y créditos</summary><ul id="ctl"></ul><p style="font-size:13px;opacity:.8">Mapa base © colaboradores de OpenStreetMap. Relieve: Terrain Tiles. Satélite: Sentinel-2 cloudless 2016, EOX, datos Copernicus. Personaje: Mixamo, vía ejemplos de three.js. Árboles: ez-tree. Texturas: three.js y Babylon.js (CC BY 4.0).</p></details></div></section>
 <section class="p" id="fin" hidden><h1 id="ft"></h1><p id="fs"></p><div id="re2"></div><div class="g"><button class="go" id="otra">Jugar de nuevo</button><button id="casa">Cambiar dificultad</button></div></section>
-<section class="p" id="pau" hidden><h1>Pausa</h1><div class="g"><button class="go" id="seg">Seguir</button><button id="sal">Abandonar partida</button></div><div class="g"><button id="sen"></button><button id="aud" aria-pressed="true">Sonido</button></div></section>
-<script>window.__WEB=1;for(const t of["error","unhandledrejection"])addEventListener(t,e=>{const c=document.getElementById("carga");if(!c||c.hidden||e.target!==window&&e.target.type!=="module")return;const m=String(e.message||e.reason&&e.reason.message||"");document.getElementById("est").textContent=/webgl/i.test(m)?"Este equipo no tiene gráficos 3D disponibles. Prueba con Chrome o Safari actualizado, en otro teléfono o computador.":"No se pudo cargar el juego. Revisa tu internet y recarga la página."},true)</script><script src="sala.js?v=4ab4b8d4"></script>
-<script type="module" src="juego.js?v=4ab4b8d4"></script>
+<section class="p" id="pau" hidden><h1>Pausa</h1><div class="g"><button class="go" id="seg">Seguir</button><button id="sal">Abandonar partida</button></div><div class="g"><button id="sen"></button><button id="aud" aria-pressed="true">Sonido</button><button id="gra2">Gráficos</button></div></section>
+<script>window.__WEB=1;for(const t of["error","unhandledrejection"])addEventListener(t,e=>{const c=document.getElementById("carga");if(!c||c.hidden||e.target!==window&&e.target.type!=="module")return;const m=String(e.message||e.reason&&e.reason.message||"");document.getElementById("est").textContent=/webgl/i.test(m)?"Este equipo no tiene gráficos 3D disponibles. Prueba con Chrome o Safari actualizado, en otro teléfono o computador.":"No se pudo cargar el juego. Revisa tu internet y recarga la página."},true)</script><script src="sala.js?v=5c1realv"></script>
+<script type="module" src="juego.js?v=5c1realv"></script>
 </body></html>
