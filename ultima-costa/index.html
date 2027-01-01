@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Última Costa</title>
+<meta name="description" content="Juego 3D de supervivencia en un pueblo costero del sur. Juega solo o con amigos, solo con un link.">
+<meta property="og:title" content="Última Costa"><meta property="og:description" content="Juego 3D de supervivencia. Juega solo o con amigos.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-192.png"><meta name="theme-color" content="#20424d"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{--i:#f4f1e6;--t:#0d2129;--n:#f0702a;--p:rgba(10,26,32,.62);--v:#7fd08a;--sa:env(safe-area-inset-right);--sl:env(safe-area-inset-left);--sb:env(safe-area-inset-bottom);--st:env(safe-area-inset-top)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#20424d;color:var(--i);font:600 16px/1.3 "Saira Condensed",system-ui,sans-serif;color-scheme:dark;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #ffd36b;outline-offset:2px}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+.b{position:absolute;width:54px;height:54px;border-radius:50%;background:var(--p);display:grid;place-items:center;padding:0}
+.b svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.b.on{background:var(--i);color:var(--t)}.b i{position:absolute;right:-2px;top:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--n);color:#1b0c03;font:700 14px/20px "Saira Condensed",sans-serif;text-align:center;padding:0 4px}
+#fu{right:calc(64px + var(--sa));bottom:calc(74px + var(--sb));width:84px;height:84px;background:rgba(240,112,42,.86);color:#1b0c03}#fu svg{width:42px;height:42px}
+#fu2{left:calc(20px + var(--sl));bottom:calc(190px + var(--sb));background:rgba(240,112,42,.6);color:#1b0c03}
+#mi{right:calc(160px + var(--sa));bottom:calc(66px + var(--sb))}#sa{right:calc(14px + var(--sa));bottom:calc(22px + var(--sb))}#ag{right:calc(92px + var(--sa));bottom:calc(10px + var(--sb))}
+#re{right:calc(160px + var(--sa));bottom:calc(130px + var(--sb))}#gr{right:calc(98px + var(--sa));bottom:calc(172px + var(--sb))}#cu{right:calc(30px + var(--sa));bottom:calc(172px + var(--sb))}#ba{right:calc(8px + var(--sa));bottom:calc(238px + var(--sb));}
+#joy{position:absolute;left:calc(26px + var(--sl));bottom:calc(34px + var(--sb));width:124px;height:124px;border-radius:50%;border:2px solid #ffffff66;background:#0b1c2433}#joy i{position:absolute;left:36px;top:36px;width:50px;height:50px;border-radius:50%;background:#ffffffb0}#joy.c{border-color:var(--n)}
+#map{position:absolute;left:calc(10px + var(--sl));top:calc(10px + var(--st));width:118px;height:118px;border-radius:10px;border:2px solid #ffffff55}
+#zo{position:absolute;left:calc(10px + var(--sl));top:calc(132px + var(--st));background:var(--p);padding:2px 8px;border-radius:6px;font-size:15px}#zo.f{background:#b3261e}
+#al{position:absolute;right:calc(10px + var(--sa));top:calc(10px + var(--st));display:flex;gap:6px;font-size:18px}#al span{background:var(--p);padding:4px 10px;border-radius:7px}#al b{color:var(--n)}#al button{background:var(--p);border-radius:7px;width:40px;height:34px;display:grid;place-items:center}#al svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+#fe{position:absolute;right:calc(10px + var(--sa));top:calc(52px + var(--st));text-align:right;font-size:15px;text-shadow:0 1px 3px #000}#fe div{margin-bottom:2px}#fe .y{color:#ffb27d}
+#br{position:absolute;left:50%;top:calc(8px + var(--st));transform:translateX(-50%);width:min(250px,30vw);height:22px;overflow:hidden;font-size:14px;text-shadow:0 1px 3px #000;-webkit-mask:linear-gradient(90deg,#0000,#000 25% 75%,#0000);mask:linear-gradient(90deg,#0000,#000 25% 75%,#0000)}#br span{position:absolute;transform:translateX(-50%)}
+#vi{position:absolute;left:50%;bottom:calc(12px + var(--sb));transform:translateX(-50%);width:min(290px,42vw)}
+#hp,#ch{height:13px;background:#0009;border-radius:3px;overflow:hidden;position:relative}#hp i,#ch i{display:block;height:100%;background:var(--i)}#hp.l i{background:#e5483b}#ch{height:6px;margin-bottom:3px}#ch i{background:#5fb4e8}
+#ar{display:flex;gap:6px;margin-bottom:6px}#ar button{flex:1;background:var(--p);border-radius:8px;height:48px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:15px;line-height:1.1;border:2px solid transparent}#ar button.on{border-color:var(--n);background:rgba(10,26,32,.82)}#ar small{font-size:14px;opacity:.85;font-weight:500}
+#tr{position:absolute;left:50%;top:calc(60% - 56px);transform:translateX(-50%);background:var(--i);color:var(--t);border-radius:9px;height:46px;padding:0 16px;font-size:18px;font-weight:700;white-space:nowrap}
+#pk{position:absolute;left:50%;top:60%;transform:translateX(-50%);background:var(--i);color:var(--t);border-radius:9px;height:46px;padding:0 16px;font-size:18px;font-weight:700}
+#mi2{position:absolute;left:50%;top:50%;width:0;height:0}#mi2 u{position:absolute;background:#fff;box-shadow:0 0 2px #000}#mi2 .h{height:2px;width:10px;top:-1px}#mi2 .v{width:2px;height:10px;left:-1px}#mi2 s{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;background:#fff;border-radius:50%}#mi2.e u,#mi2.e s{background:#ff5b45}
+#hm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0}#hm path{stroke:#fff;stroke-width:3;fill:none}#hm.x path{stroke:#ff4b35}
+#sc{position:absolute;inset:0;background:radial-gradient(circle at center,#0000 0 min(39vw,39vh),#000 calc(min(39vw,39vh) + 2px))}#sc:before,#sc:after{content:"";position:absolute;background:#000c}#sc:before{left:50%;top:0;bottom:0;width:1.5px}#sc:after{top:50%;left:0;right:0;height:1.5px}
+#da{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #b3261e;opacity:0}#di{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px;opacity:0}#di path{fill:#ff4b35}
+#hud.esp button:not(#esp):not(#pz),#hud.esp #joy,#hud.esp #ar{display:none}#et{position:absolute;inset:0;overflow:hidden}#et b{position:absolute;color:#8fdcf5;font-size:15px;white-space:pre;text-shadow:0 1px 3px #000}#esp{position:absolute;left:50%;bottom:calc(90px + var(--sb));transform:translateX(-50%);background:var(--i);color:var(--t);border-radius:9px;height:46px;padding:0 18px;z-index:2}
+#sLis{display:grid;gap:5px;max-width:360px;margin-bottom:10px}#sLis div{display:flex;justify-content:space-between;gap:10px;background:#ffffff17;border-radius:8px;padding:8px 12px;font-size:17px}#sLis .l small{color:var(--v)}#lin label{display:flex;gap:10px;align-items:center;margin-bottom:10px;font-size:16px}#sNi{font:inherit;color:var(--t);background:var(--i);border:0;border-radius:8px;height:44px;padding:0 12px;width:170px}.g button:disabled{opacity:.45}#lin summary{font-size:19px;font-weight:700}
+#pr{position:absolute;left:50%;top:66%;transform:translateX(-50%);text-align:center;width:180px}#pr div{height:7px;border-radius:4px;background:#0009;overflow:hidden;margin-top:3px}#pr i{display:block;height:100%;background:var(--i)}
+#av{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:clamp(20px,5vw,28px);font-weight:700;text-shadow:0 2px 8px #000;text-align:center;width:90vw;transition:opacity .5s}
+#nu{position:absolute;inset:0;overflow:hidden}#nu b{position:absolute;font-size:22px;text-shadow:0 1px 3px #000;will-change:transform}#nu b.x{color:#ff6a4d;font-size:27px}
+.p{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;padding:20px max(22px,6vw) max(26px,5vh);background:linear-gradient(#0d212900 10%,#0d2129e8 74%);z-index:5}
+.p h1{font-weight:700;font-size:clamp(46px,13vw,104px);line-height:.88;margin:0 0 8px;text-transform:none}.p p{margin:0 0 14px;max-width:46ch;font-weight:500;font-size:17px}
+#bar{height:8px;background:#fff3;border-radius:4px;max-width:340px;overflow:hidden}#bar i{display:block;height:100%;width:3%;background:var(--n)}
+.g{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.g button{min-height:46px;padding:0 18px;border-radius:9px;background:#ffffff1f;font-size:17px}.g button[aria-pressed=true]{background:var(--i);color:var(--t)}.g .go{background:var(--n);color:#1b0c03;font-size:21px;font-weight:700;min-height:56px;padding:0 30px}
+details{font-weight:500;font-size:15px;max-width:70ch}summary{cursor:pointer;min-height:40px;display:flex;align-items:center}details ul{margin:0 0 8px;padding-left:18px}
+#re2{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:12px;max-width:560px;margin:4px 0 18px}#re2 div{font-size:15px;font-weight:500}#re2 b{display:block;font-size:34px;line-height:1;font-weight:700}
+body.pc .t{display:none!important}
+@media(orientation:portrait){#vi{bottom:auto;top:calc(54px + var(--st));width:auto;left:calc(140px + var(--sl));right:calc(10px + var(--sa));transform:none}#fu2,#br{display:none}#av{top:25%}#fe{top:calc(142px + var(--st))}}
+@media(max-height:380px){#gr{bottom:calc(164px + var(--sb))}#cu{bottom:calc(164px + var(--sb))}#ba{right:calc(166px + var(--sa));bottom:calc(192px + var(--sb))}#map{width:96px;height:96px}#zo{top:calc(110px + var(--st))}#fu2{bottom:calc(168px + var(--sb))}#joy{bottom:calc(22px + var(--sb))}}
+@media(prefers-reduced-motion:reduce){#av{transition:none}}
+</style></head><body>
+<canvas id="c" aria-label="Juego 3D Última Costa"></canvas>
+<div id="hud" hidden>
+<div id="da"></div><div id="sc" hidden></div><div id="nu"></div>
+<svg id="di" viewBox="-95 -95 190 190"><path d="M-22-86A89 89 0 0 1 22-86L14-74A75 75 0 0 0-14-74Z"/></svg>
+<div id="mi2"><u class="h a"></u><u class="h b2"></u><u class="v c"></u><u class="v d"></u><s></s></div>
+<svg id="hm" viewBox="0 0 34 34"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg>
+<canvas id="map" width="300" height="300" aria-hidden="true"></canvas><div id="zo"></div><div id="br"></div>
+<div id="al"><span>Vivos <b id="nv">20</b></span><span>Bajas <b id="nk">0</b></span><button id="pz" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+<div id="et"></div><div id="fe"></div><button id="esp" hidden>Dejar de mirar</button><div id="av"></div><div id="pr" hidden><span></span><div><i></i></div></div>
+<button id="pk" hidden></button><button id="tr" hidden></button>
+<div id="vi"><div id="ar"></div><div id="ch"><i></i></div><div id="hp"><i></i></div></div>
+<div id="joy" class="t"><i></i></div>
+<button class="b t" id="fu2" aria-label="Disparar con la izquierda"><svg viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/><circle cx="12" cy="12" r="2"/></svg></button>
+<button class="b t" id="fu" aria-label="Disparar"><svg viewBox="0 0 24 24"><path d="M9 20V10c0-3 1.500-6 3-7 1.500 1 3 4 3 7v10zM9 15h6"/></svg></button>
+<button class="b t" id="mi" aria-label="Apuntar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+<button class="b t" id="sa" aria-label="Saltar"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
+<button class="b t" id="ag" aria-label="Agacharse"><svg viewBox="0 0 24 24"><path d="M12 5v11M6 11l6 6 6-6M5 21h14"/></svg></button>
+<button class="b t" id="re" aria-label="Recargar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5"/></svg></button>
+<button class="b t" id="gr" aria-label="Lanzar granada"><svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="6.500"/><path d="M9 7V4h5v3M14 5l5 1v4"/></svg><i></i></button>
+<button class="b t" id="cu" aria-label="Usar botiquín"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M12 10.500v6M9 13.500h6"/></svg><i></i></button>
+<button class="b t" id="ba" aria-label="Poner barricada"><svg viewBox="0 0 24 24"><path d="M3 20h18M4 20v-5h7v5M13 20v-5h7v5M8 15v-5h8v5"/></svg><i></i></button>
+</div>
+<section class="p" id="ini"><h1>Última Costa</h1><div id="carga"><p id="est" role="status">Cargando…</p><div id="bar"><i></i></div></div>
+<div id="menu" hidden><p>Caes en paracaídas en un pueblo abandonado. Busca armas, mantente dentro de la zona y sé quien quede en pie.</p>
+<div class="g" id="dif"></div><div class="g"><button class="go" id="go">Saltar</button><button id="pan">Pantalla completa</button></div>
+<details id="lin"><summary>Jugar en línea</summary><p id="sEst" role="status">Conectando…</p><div id="sCo" hidden><button id="sIn" hidden style="background:var(--i);color:var(--t);border-radius:9px;height:46px;padding:0 18px;margin-bottom:10px">Invitar con un link</button><div id="sLis"></div><label>Tu nombre <input id="sNi" maxlength="14" autocomplete="off" placeholder="Jugador"></label>
+<div class="g" id="sMo"><button data-m="eq" aria-pressed="true">En equipo</button><button data-m="tt" aria-pressed="false">Todos contra todos</button></div><div class="g"><button id="sLi" aria-pressed="false">Marcar que estoy listo</button><button class="go" id="sGo" disabled>Empezar en línea</button></div></div></details>
+<details><summary>Controles y créditos</summary><ul id="ctl"></ul><p style="font-size:13px;opacity:.8">Mapa base © colaboradores de OpenStreetMap. Relieve: Terrain Tiles. Satélite: Sentinel-2 cloudless 2016, EOX, datos Copernicus. Personaje: Mixamo, vía ejemplos de three.js. Árboles: ez-tree. Texturas: three.js y Babylon.js (CC BY 4.0).</p></details></div></section>
+<section class="p" id="fin" hidden><h1 id="ft"></h1><p id="fs"></p><div id="re2"></div><div class="g"><button class="go" id="otra">Jugar de nuevo</button><button id="casa">Cambiar dificultad</button></div></section>
+<section class="p" id="pau" hidden><h1>Pausa</h1><div class="g"><button class="go" id="seg">Seguir</button><button id="sal">Abandonar partida</button></div><div class="g"><button id="sen"></button><button id="aud" aria-pressed="true">Sonido</button></div></section>
+<script>window.__WEB=1</script><script src="sala.js?v=4ab4b8d4"></script>
+<script type="module" src="juego.js?v=4ab4b8d4"></script>
+</body></html>
