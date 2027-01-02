@@ -15,6 +15,7 @@ Quien tenga el link puede entrar a la sala. Para una sala nueva, abre la página
 - **Balas:** viajan, pierden velocidad y caen. Cada arma viene reglada a una distancia (`vel` en m/s y `cero` en metros, en `ARMAS`).
 - **Cuerpo:** correr cansa y mueve la mira. En computador, Shift mientras apuntas aguanta la respiración.
 - **Intro:** video de 20 s (`intro.mp4`) que parte solo la primera vez, se puede saltar y se repite con *Ver intro*.
+- **Enemigos:** 20, 30 o 40 (se elige en el menú; 30 de entrada y 20 en línea). Con más enemigos la zona se cierra más lento: unos 5, 7 u 8 minutos en total. Entre ellos se atacan poco.
 - **Casas:** se entra por la puerta a casi todas (las más grandes y el segundo piso siguen cerrados). Tienen cocina a leña, comedor, dormitorio y a veces botín. Los muros paran las balas; por las ventanas se puede disparar, y los enemigos también entran.
 - **Costanera:** letras de COCHAMÓ, banderines, refugio de tejuela, rampa, botes varados y el faro, que destella.
 - **Clima:** amanecer, día, atardecer, llovizna, niebla, noche o nieve (o al azar), desde *Cambiar* en el menú, o jugando con el botón del sol y la nube o en Pausa (en línea, no). Los enemigos ven menos con lluvia, niebla y nieve. En línea manda el clima de quien empieza la partida.
