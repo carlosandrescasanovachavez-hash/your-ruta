@@ -13,6 +13,7 @@ Quien tenga el link puede entrar a la sala. Para una sala nueva, abre la página
 ## Realismo
 
 - **Balas:** viajan, pierden velocidad y caen. Cada arma viene reglada a una distancia (`vel` en m/s y `cero` en metros, en `ARMAS`).
+- **Autos:** camioneta, 4x4, auto chico y furgón, todos de diseño propio y manejables (`autos.js`; el manejo está en `juego.js`, sección *Autos*). Se agarran distinto en asfalto, ripio, pasto, lluvia y nieve. Atropellan, chocan, botan barricadas, se dañan con balas y golpes, se incendian y explotan. El motor y la bocina atraen enemigos. En línea maneja uno; los compañeros de equipo suben de pasajeros. Los enemigos no manejan.
 - **Cuerpo:** correr cansa y mueve la mira. En computador, Shift mientras apuntas aguanta la respiración.
 - **Intro:** video de 20 s (`intro.mp4`) que parte solo la primera vez, se puede saltar y se repite con *Ver intro*.
 - **Enemigos:** 20, 30 o 40 (se elige en el menú; 30 de entrada y 20 en línea). Con más enemigos la zona se cierra más lento: con zona larga, unos 9, 12 o 14 minutos en total. Entre ellos se atacan poco.
@@ -35,7 +36,8 @@ Quien tenga el link puede entrar a la sala. Para una sala nueva, abre la página
 | `mundo.js` | Pueblo, terreno, casas, árboles y luz |
 | `armas3d.js` | Modelos de las armas |
 | `personajes.js`, `pers.bin`, `p/` | Personajes: carga, telas y camuflaje; mallas; retratos del menú |
-| `herramientas/` | Generador de los personajes (`genera.sh`). El juego no lo usa |
+| `autos.js`, `autos.bin` | Autos: carga, pintura y dibujo; mallas |
+| `herramientas/` | Generadores de personajes (`genera.sh`) y autos (`genera-autos.sh`). El juego no los usa |
 | `imagen.js` | Imagen final: luz que rebota, bruma, exposición automática, sombras de contacto, resplandor, rayos de sol y color (gráficos baja, media o alta) |
 | `sala.js` | Conexión entre teléfonos: se encuentran por relevos MQTT públicos con mensajes cifrados y luego se conectan directo (WebRTC) |
 | `d/`, `tx/`, `soldado.js`, `arbol.js`, `lib/` | Relieve, texturas, personaje, árboles y librerías |

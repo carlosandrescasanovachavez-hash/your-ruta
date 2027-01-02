@@ -5,30 +5,37 @@ def liso(c,var=.06,l=9):
     return lambda x,y,z,N:(c*(1+var*noi(x,y,z,l)[:,None]),None)
 def pliegues(x,y,z,a=1.0):
     ax=np.abs(x); f=0
-    r=lambda n:1-np.minimum(np.abs(n)*1.5,1)
+    r=lambda n:(1-np.minimum(np.abs(n)*1.35,1))**1.4
     br=S(ax,18,25)*S(z,134,140); co=np.exp(-((ax-44)/9)**2); 
     f=f+br*(.45+.8*co)*(r(noi(x,y,z,7.5,14,14,1))-.45)
     le=1-S(z,92,98); kn=np.exp(-((z-57)/11)**2); to=np.exp(-((z-24)/8)**2); ing=np.exp(-((z-90)/9)**2)
     f=f+le*(.35+.55*kn+1.1*to+.5*ing)*(r(noi(x,y,z,15,15,8,2))-.45)
     tr=(1-br)*(1-le); f=f+tr*.55*(r(noi(x,y,z,16,16,10,3))-.45)
     return f*a
+# ---------- miembros con forma: deltoide, biceps, codo, antebrazo; muslo, rodilla, gemelo
+def brazoA(ax,y,z,h,b,g=1.):
+    zc=np.interp(ax,[15,44,67],[146.6,147.9,147.9]); R=np.interp(ax,[12,19,25,34,40,45,51,57,b],[h*.9,h,h*.93,h*.8,h*.7,4.75*g,4.75*g,4.35*g,3.75*g])
+    R=R+.35*np.exp(-((ax-32)/6)**2)*S(z-zc,-1,4); q=np.sqrt((y+5.65)**2+((z-zc)*.97)**2)-R
+    return np.maximum(q*.93,np.maximum(11-ax,ax-b-1))
+def piernaA(ax,y,z,k=1.,g=1.):
+    zs=[13,18,26,36,45,52,58,66,80,95]; cx=np.interp(z,[13,58,95],[9.9,9.7,9.5]); cy=np.interp(z,zs,[-2.6,-2.6,-2.5,-2.3,-1.4,0,1.6,1.5,.6,0]); R=np.interp(z,zs,[6.4,6.3,5.9,6.7,6.9,6.5,6.7,7.6,9.2*k,10*k])*g
+    return np.maximum((np.sqrt((ax-cx)**2+((y-cy)*.95)**2)-R)*.93,np.maximum(13-z,z-98))
 # ---------- cuerpo
-def cuerpo(c_ch,c_pa,mat=CAMO,mp=None,ancho=1.,grosor=1.,puno=66.5,bolsillos=True,falda=92,capucha=False,tri=2500,ralla=None,cierre=None,cuello=True,c_cu=None,hombro=7.4,remango=None):
+def cuerpo(c_ch,c_pa,mat=CAMO,mp=None,ancho=1.,grosor=1.,puno=66.5,bolsillos=True,falda=92,capucha=False,tri=3600,ralla=None,cierre=None,cuello=True,c_cu=None,hombro=6.7,remango=None):
     mp=mat if mp is None else mp; AW=np.array((15,16.2,15.6,14.6,15.3,16.8,17.4,15.2,9.5,7))*ancho; AD=np.array((10.2,11.4,10.9,10.6,11,12,12,10.4,8,6.6))*grosor
     def f(x,y,z):
         ax=np.abs(x); w=pliegues(x,y,z)
         t=torso(x,y,z,AW,AD); t=sm(t,falda-z,1.2); t=sm(t,z-153.5,2)
-        b=brazo(ax,y,z,hombro,6.1*grosor,5*grosor,15,puno-5); b=su(b,cap(ax,y,z,(puno-7,-5.7,147.9),(puno-3,-5.7,147.9),5.1*grosor,4.9*grosor),1); b=sm(b,ax-puno,.8)
-        if remango: b=np.where(ax>remango,99,su(sm(b,ax-remango+.6,.5),np.maximum(cap(ax,y,z,(remango-4,-5.7,147.9),(remango-1,-5.7,147.9),6.7*grosor),np.abs(ax-remango+2.5)-2.6),.8))
+        b=brazoA(ax,y,z,hombro,puno-1.5,grosor); b=su(b,cap(ax,y,z,(puno-5,-5.7,147.9),(puno-3,-5.7,147.9),4.25*grosor,4.1*grosor),.7); b=sm(b,ax-puno,.8)
+        if remango: b=np.where(ax>remango,99,su(sm(b,ax-remango+.6,.5),np.maximum(cap(ax,y,z,(remango-4,-5.7,147.9),(remango-1,-5.7,147.9),5.7*grosor),np.abs(ax-remango+2.5)-2.6),.8))
         s=su(t,b,5)
-        pe=eli(x,y,z,(0,-.2,97),(15.6*ancho,10.9,11)); l=pierna(ax,y,z,10.8*ancho,8.5,7.5,13); l=su(l,eli(ax,y,z,(10,-2.6,40),(7.9,8.2,14)),4); l=su(l,eli(ax,y,z,(9.8,-1.4,20.5),(8.6,8.9,5)),2); l=sm(l,np.where(z<90,.9-ax,.9-ax-(z-90)*.6),1.5); p=su(pe,l,4); p=sm(p,15.5-z,.8)
+        pe=eli(x,y,z,(0,-.2,97),(15.6*ancho,10.9,11)); l=piernaA(ax,y,z,ancho,grosor**.5); l=su(l,eli(ax,y,z,(9.8,-2,20),(7.3,7.5,4)),1.6); l=sm(l,np.where(z<90,.9-ax,.9-ax-(z-90)*.6),1.5); p=su(pe,l,4); p=sm(p,15.5-z,.8)
         if bolsillos:
-            p=su(p,caja(ax,y,z,(18.4*ancho,0,74),(1.7,6.2,7.5),1.3,ry=-.05),.8); p=su(p,caja(ax,y,z,(19*ancho,0,79.5),(1.9,6.6,2.3),.9,ry=-.05),.3)
-        if mat!=LANA: s=su(s,caja(ax,y,z,(24.5,-5.7,154.6),(4.8,4.4,1.1),.9),.9)
+            p=su(p,caja(ax,y,z,(17.6*ancho,.4,74),(1.6,5.8,7.5),1.3,ry=-.05),.8); p=su(p,caja(ax,y,z,(18.3*ancho,.4,79.8),(1.7,6.1,2.1),.9,ry=-.05),.3)
         d=su(s,p,.7)
         if cuello: d=su(d,np.maximum(np.maximum(eli(x,y,z,(0,-5,154),(8.3,8.2,7.6)),-eli(x,y,z,(0,-4.6,157.5),(6.8,6.8,9))),np.maximum(150-z,z-158.5)),.8)
         if capucha: d=su(d,np.maximum(eli(x,y,z,(0,-10.2,153),(11.5,7.5,6.5)),-eli(x,y,z,(0,-6,160),(7.6,7.6,9))),2)
-        return d-w*.95
+        return d-w*(.8+.5*np.exp(-((ax-44)/7)**2))
     cc,cp=H(c_ch),H(c_pa); cu=H(c_cu) if c_cu else cc*.9
     def col(x,y,z,N):
         ax=np.abs(x); pa=(z<falda+.3)&(ax<30)|(z<falda+4)&(torso(x,y,z,AW,AD)<-1.2); n=noi(x,y,z,12)
@@ -40,7 +47,7 @@ def cuerpo(c_ch,c_pa,mat=CAMO,mp=None,ancho=1.,grosor=1.,puno=66.5,bolsillos=Tru
         return c,m
     return Parte(f,((-73,-22,13),(73,22,162)),.95,col,mat,tri)
 def antebrazos(c=0xb98a68,a=43,tri=260,tat=None):
-    f=lambda x,y,z:su(cap(np.abs(x),y,z,(a,-5.7,147.9),(53,-5.7,147.9),4.3,4.7),cap(np.abs(x),y,z,(53,-5.7,147.9),(69,-5.7,147.9),4.7,3.0),2)
+    f=lambda x,y,z:su(cap(np.abs(x),y*1.06+.34,z,(a,-5.7,147.9),(52,-5.7,147.9),4.0,4.35),cap(np.abs(x),y,z*1.08-11.83,(52,-5.7,147.9),(69,-5.7,147.9),4.25,2.75),2.5)
     k=H(c)
     def col(x,y,z,N):
         q=k*(1+.05*noi(x,y,z,6)[:,None]); 
@@ -83,36 +90,36 @@ def manos(c,c2=None,dedos=None,tri=1500,piel=False):
 def cara_sdf(x,y,z,fem=0):
     ax=np.abs(x); g=1-.05*fem
     d=su(eli(x,y,z,(0,-2.3,172.6),(7.7*g,9.7,8.6)),eli(x,y,z,(0,1.9,164.6),(5.9*g,7.1,7.4)),3.5)
-    d=su(d,cap(ax,y,z,(1.6,7.2,173),(4.6,5.7,172.9),1.3,1.0),1.3); d=su(d,eli(ax,y,z,(4.3*g,5.4,167.4),(2.1,2,1.7)),2)
+    d=su(d,cap(ax,y,z,(1.6,7.2,173),(4.6,5.7,172.9),1.3,1.0),1.3); d=su(d,eli(ax,y,z,(4.2*g,5.0,167.6),(2.1,2,1.9)),3)
     d=resta(d,eli(ax,y,z,(3.1,9.1,170.7),(2,1.9,1.35)),1.3)
     n=su(cap(x,y,z,(0,8.1,171.6),(0,10.5-.4*fem,167),.85,1.25),eli(ax,y,z,(1.15,8.9,166.5),(1.05,1.15,.85)),.7); d=su(d,n,.9)
     d=su(d,eli(x,y,z,(0,7.9,163.6),(2.5,1.25,.62)),.5); d=su(d,eli(x,y,z,(0,7.9,162.5),(2.1,1.35,.7)),.5); d=resta(d,eli(x,y,z,(0,9.5,163.02),(2.5,1.2,.13)),.25)
     d=su(d,eli(x,y,z,(0,6.9,159.6),(2.5-.5*fem,2.1,1.7)),1.6)
     d=su(d,eli(ax,y,z,(7.5*g,-1.8,169),(1.0,2,3.1)),.5); d=resta(d,eli(ax,y,z,(8.5*g,-1.3,169.2),(.7,1.1,1.9)),.4)
     d=su(d,cap(x,y,z,(0,-5.2,148),(0,-3.6,160),6.3-.9*fem,5.9-.8*fem),2.5)
-    o=np.sqrt((ax-3.15)**2+(y-6.4)**2+(z-170.6)**2); pa=np.maximum(o-1.5,-np.maximum(np.abs(z-170.55+.1*(ax-3.1))-.68+.07*(ax-3.1)**2,6.2-y)); return np.minimum(su(d,pa,.35),o-1.28)
+    o=np.sqrt((ax-3.15)**2+(y-6.4)**2+(z-170.6)**2); pa=np.maximum(o-1.5,-np.maximum(np.abs(z-170.5-.06*(ax-3.1))-.56+.1*(ax-3.1)**2,6.2-y)); return np.minimum(su(d,pa,.35),o-1.28)
 def cabeza(piel=0xb98a68,barba=None,cejas=0x2a1d14,ojos=0x3b2a1a,tri=1800,fem=0,labios=0x8a4f42,arrugas=0,barba_t=1,lod=.16,pelo=None):
     def f(x,y,z):
         d=cara_sdf(x,y,z,fem)
         if arrugas: d=d+.12*arrugas*S(z,172.5,174)*S(y,3,6)*np.cos(z*4.2)
         if barba:
             ax=np.abs(x); m=S(165.4+np.clip(ax-3.2,0,9)*.95-z,-.4,.8)*S(y+ (ax>5)*1.2,-2.5,1.0)*(z>155)
-            bo=np.exp(-((ax/2.5)**2+((z-163.1)/.75)**2)**2); m=m*(1-bo); d=d-m*barba_t*(.95+.3*noi(x,y,z,2.2,2.2,5,4)+.9*np.clip(162-z,0,3)/3)
+            bo=np.exp(-((ax/2.5)**2+((z-163.1)/.75)**2)**2); m=m*(1-bo)*(1-S(ax,6,7.1)*S(z,163,165)); d=d-m*barba_t*(.5+.16*noi(x,y,z,2.2,2.2,5,4)+.75*np.clip(162-z,0,3)/3)
         return d
     k=H(piel)
     def col(x,y,z,N):
         ax=np.abs(x); q=k*(1+.05*noi(x,y,z,3.5)[:,None]); q=mix(q,k*np.array([1.18,.78,.72]),.55*np.exp(-(((ax-4.6)/2.2)**2+((z-166.6)/2)**2))*(y>2)+.5*np.exp(-((ax/1.6)**2+((z-166.6)/1.3)**2))*(y>8))
-        m=np.full(len(x),float(PIEL)); r=np.sqrt((ax-3.15)**2+(y-6.4)**2+(z-170.6)**2); o=(r<1.36)&(y>6.7)&(np.abs(z-170.55+.1*(ax-3.1))<.8)
+        m=np.full(len(x),float(PIEL)); r=np.sqrt((ax-3.15)**2+(y-6.4)**2+(z-170.6)**2); o=(r<1.36)&(y>6.7)&(np.abs(z-170.5-.06*(ax-3.1))<.66)
         q=mix(q,k*.45,.6*np.exp(-(((ax-3.1)/1.9)**2+((z-170.8)/1.25)**2)**2)*(y>4)*(~o))
         q=np.where(o[:,None],H(0xa59d92),q); ir=np.hypot(ax-3.15,z-170.6); q=np.where((o&(ir<.66))[:,None],H(ojos),q); q=np.where((o&(ir<.34))[:,None],H(0x050505),q); m=np.where(o,VIDRIO,m)
         q=mix(q,H(labios),.75*np.exp(-((ax/2.3)**2+((z-163)/.95)**2)**3)*(y>6.5))
         ce=np.exp(-((z-(173+.25*np.minimum(ax-2.5,1.2)))/.55)**4)*S(ax,.9,1.5)*(1-S(ax,4.8,5.6))*(y>3); q=mix(q,H(cejas),.9*ce)
         if barba:
-            b=S(165.5+np.clip(ax-3.2,0,9)*.95-z,-.5,.9)*S(y+(ax>5)*1.2,-2.6,.6)*(z>154.5)*(1-np.exp(-((ax/2.4)**2+((z-163.05)/.7)**2)**2)); b=b*(1-.75*S(155.5-z,-2,1)); bb=H(barba); q=mix(q,bb*(1+.35*noi(x,y,z,.9,.9,4,6)[:,None]),b*.95); m=np.where(b>.5,LANA,m)
+            b=S(165.5+np.clip(ax-3.2,0,9)*.95-z,-.5,.9)*S(y+(ax>5)*1.2,-2.6,.6)*(z>154.5)*(1-S(ax,6.6,7.4)*S(z,164,166))*(1-np.exp(-((ax/2.4)**2+((z-163.05)/.7)**2)**2)); b=b*(1-.75*S(155.5-z,-2,1)); bb=H(barba); q=mix(q,bb*(1+.35*noi(x,y,z,.9,.9,4,6)[:,None]),b*.95); m=np.where(b>.5,LANA,m)
         if pelo is not None: 
             h=np.maximum(S(z,174.,175.),S(-y-1.2+.25*(z-170),0,1)*S(z+.5*y,154,156.5))*(~((ax>7.2)&(z<172.4)&(y>-4.2))); q=mix(q,H(pelo)*(1+.3*noi(x,y,z,1,1,5,8)[:,None]),h); m=np.where(h>.5,LANA,m)
         return q,m
-    return Parte(f,((-9.8,-14,149),(9.8,13,183)),.42,col,PIEL,tri,'auto',lod)
+    return Parte(f,((-9.8,-14,149),(9.8,13,183)),.34,col,PIEL,tri,'auto',lod)
 def pasamontana(c,tri=500,ojos=True,piel=0xa67a5c,pint=None,lod=.3,mat=TELA,z0=147.5):
     """tela pegada a la cabeza, con abertura de ojos pintada"""
     def f(x,y,z):
@@ -210,8 +217,8 @@ def cinturon(c,heb=0x6d6f6c,z=100,ancho=1.,tri=300):
     return Parte(f,((-21,-15,z-3.5),(21,16,z+3.5)),.7,col,LONA,tri)
 def pistolera(c=0x1c1e20,lado=1,tri=420,mat=DURO):
     def f(x,y,z):
-        u=x*lado; d=caja(u,y,z,(21.6,1.2,79),(1.7,3,8),1,rx=.05); d=su(d,caja(u,y,z,(22,-.6,88.5),(1.3,2,3.6),.6,rx=-.35),.3); d=su(d,caja(u,y,z,(19.9,0,82),(.9,5,7),.6),.3)
-        a=np.sqrt((u-9.7)**2+(y-.6)**2); b=pierna(np.abs(u),y,z,10.5,8,7.1); 
+        u=x*lado; d=caja(u,y,z,(20.8,1.2,79),(1.7,3,8),1,rx=.05); d=su(d,caja(u,y,z,(21.2,-.6,88.5),(1.3,2,3.6),.6,rx=-.35),.3); d=su(d,caja(u,y,z,(19.1,0,82),(.9,5,7),.6),.3)
+        a=np.sqrt((u-9.7)**2+(y-.6)**2); b=piernaA(np.abs(u),y,z); 
         for zc in(85.5,76): d=np.minimum(d,np.maximum(np.maximum(np.abs(b-.75)-.55,np.abs(z-zc)-1.35),1.1-u))
         return np.minimum(d,np.maximum(caja(u,y,z,(19.3,1.5,94),(.6,2,7),.3),-99))
     k=H(c)
@@ -219,8 +226,8 @@ def pistolera(c=0x1c1e20,lado=1,tri=420,mat=DURO):
     return Parte(f,((-25,-13,66),(25,13,102)) ,.7,col,DURO,tri)
 def rodilleras(c,tri=420,c2=0x1b1c1e):
     def f(x,y,z):
-        ax=np.abs(x); d=eli(ax,y,z,(9.9,7.4,57.5),(6.1,4.6,8.3)); d=np.maximum(d,4.5-y); d=su(d,caja(ax,y,z,(9.9,11.6,57.8),(2.6,.9,3.6),.8,rx=-.0),.6)
-        b=pierna(ax,y,z,10.5,8,7.1); 
+        ax=np.abs(x); d=eli(ax,y,z,(9.8,5.6,57.5),(5.3,4.4,7.6)); d=np.maximum(d,3.4-y); d=su(d,caja(ax,y,z,(9.8,9.6,57.8),(2.3,.9,3.4),.8,rx=-.0),.6)
+        b=piernaA(ax,y,z); 
         for zc in(62.5,52): d=np.minimum(d,np.maximum(np.maximum(np.abs(b-.9)-.6,np.abs(z-zc)-1.1),1.1-ax))
         return d
     k,k2=H(c),H(c2)
